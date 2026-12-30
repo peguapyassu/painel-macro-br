@@ -95,7 +95,7 @@ function card(nome, s, extra = '') {
   return `<div class="c" data-k="${k}" title="${s.sgs ? 'SGS ' + s.sgs : s.ipea || 'derivado'} · ${s.un}"><button class="i" data-i="${k}" aria-label="Sobre ${nome}">i</button><small>${nome}</small>
 <b>${s.un !== 'R$' && !bi ? `${casas(u[1])} <small>${s.un}</small>` : bi ? `<span style="white-space:nowrap">${s.un.slice(0, -3)} ${casas(u[1])} <small>bi</small></span>` : valor(u[1], s.un)}</b>
 <span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${casas(Math.abs(d))}${s.un === 'R$' ? '' : ['índice', 'pts'].includes(s.un) ? ' pts' : bi ? `&nbsp;${s.un.slice(0, -3)}&nbsp;bi` : s.un === 'vagas' ? ' vagas' : ' p.p.'} ${s.diaria ? 'd/d' : s.per || (s.id === 'icei' ? 't/t' : 'm/m')}</span><br>
-<small>Ref.: ${ref(s, u[0])}${s.mtd && u[0].slice(0, 7) === new Date().toISOString().slice(0, 7) ? ' (parcial, MTD)' : ''}${s.nome.includes('reais (IPCA') ? ' · a preços de ' + br(u[0]).slice(3) : ''}${extra && ' · ' + extra}</small>
+<small>Ref.: ${ref(s, u[0])}${s.mtd && u[0].slice(0, 7) === new Date().toISOString().slice(0, 7) ? ' (parcial, MTD)' : ''}${nome.includes('reais (IPCA') ? ' · a preços de ' + br(u[0]).slice(3) : ''}${extra && ' · ' + extra}</small>
 ${atrasado ? '<small class="av"> · atrasado</small>' : ''}${spark(p.slice(s.diaria ? -250 : -60))}</div>`;
 }
 
