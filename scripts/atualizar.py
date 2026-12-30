@@ -7,6 +7,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from analises import calcular
+
 RAIZ = Path(__file__).resolve().parent.parent
 SAIDA = RAIZ / "data" / "dados.json"
 HOJE = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3))).date()
@@ -116,6 +118,11 @@ def main():
                                   "selic_ref": s[0], "ipca_ref": i[0]}
     except (KeyError, IndexError, ValueError, TypeError) as e:
         print("Derivados incompletos:", e)
+
+    try:
+        derivados.update(calcular(series, derivados["nucleos12"], HOJE))
+    except Exception as e:  # análise nunca derruba a coleta
+        print("Análises indisponíveis:", repr(e))
 
     novo = {"series": series, "focus": foco, "derivados": derivados, "saude": saude}
     if {k: velho.get(k) for k in novo} == novo:

@@ -15,6 +15,8 @@ small,th{color:#8EA0B8;font-weight:400}
 b{font-size:26px;display:block}
 .bom{color:#3B9A78}.ruim{color:#C75C62}.n{color:#4A80C4}.av{color:#C99A4E}
 svg{width:100%;height:36px}
+.q{width:100%;max-width:440px;height:auto}.q text{fill:#8EA0B8;font-size:11px}
+.sel{background:rgba(199,92,98,.12);border-radius:4px;padding:0 4px}
 .t{overflow-x:auto}table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
 </style>
@@ -23,7 +25,10 @@ td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
 <main>
 <h1>Painel Macro BR · Agora</h1>
 <small id="info">Carregando…</small>
+<p><small><span class="bom">Verde = alívio/melhora</span> · <span class="ruim">Vermelho = pressão/piora</span> · <span class="n">Azul = neutro (Selic, câmbio)</span></small></p>
 <div class="g" id="cards"></div>
+<h2>Quadrante macro · 12 meses</h2><div id="quad"></div>
+<h2>Semáforo estatístico</h2><small>Nota de −1 (alívio) a +1 (pressão). Tendência do IPCA anualizada sem ajuste sazonal.</small><div class="g" id="semaforo"></div>
 <h2>Focus · IPCA anual</h2><div class="t" id="anual"></div>
 <h2>Focus · IPCA próximos meses</h2><div class="t" id="mensal"></div>
 <h2>Saúde dos dados</h2><div class="t" id="saude"></div>
@@ -32,7 +37,10 @@ td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
 const $ = id => document.getElementById(id);
 const num = v => v == null ? '—' : v.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const br = d => d.split('-').reverse().join('/');
-const ref = (s, d) => s.diaria ? br(d) : br(d).slice(3);
+const ref = (s, d) => s.diaria ? br(d) : s.anual ? d.slice(0, 4) : br(d).slice(3);
+const ano = new Date().getFullYear();
+const valor = (v, un) => un === 'R$' ? 'R$ ' + num(v) : `${num(v)} <small>${un}</small>`;
+const seta = d => d > 0 ? '▲' : d < 0 ? '▼' : '•';
 const esc = t => String(t).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const tabela = (cab, linhas) => `<table><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr>${linhas.map(l => `<tr>${l.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 const cor = (bom, d) => !d ? '' : bom === 'n' ? 'n' : (d > 0) === (bom === 'up') ? 'bom' : 'ruim';
@@ -46,10 +54,10 @@ function spark(p) {
 
 // meta vigente no ano da referência; tolerância do CMN (a série 13521 traz só o centro)
 function meta(serie, data) {
-  const ano = data.slice(0, 4);
-  const m = serie.pontos.filter(x => x[0].slice(0, 4) <= ano).at(-1);
+  const a = data.slice(0, 4);
+  const m = serie.pontos.filter(x => x[0].slice(0, 4) <= a).at(-1);
   if (!m) return '';
-  const tol = ano >= '2017' ? 1.5 : 2;
+  const tol = a >= '2017' ? 1.5 : 2;
   return `Meta ${num(m[1])}% ± ${num(tol)}`;
 }
 
@@ -59,10 +67,23 @@ function card(nome, s, extra = '') {
   const d = p.length > 1 ? u[1] - p.at(-2)[1] : 0;
   const atrasado = (Date.now() - Date.parse(u[0])) / 864e5 > s.atraso;
   return `<div class="c" title="SGS ${s.sgs || 'derivado'} · ${s.un}"><small>${nome}</small>
-<b>${num(u[1])} <small>${s.un}</small></b>
-<span class="${cor(s.bom, d)}">${d > 0 ? '▲' : d < 0 ? '▼' : '•'} ${num(Math.abs(d))}</span>
+<b>${valor(u[1], s.un)}</b>
+<span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${num(Math.abs(d))}${s.un === 'R$' ? '' : s.un === 'índice' ? ' pts' : ' p.p.'} ${s.diaria ? 'd/d' : 'm/m'}</span><br>
 <small>Ref.: ${ref(s, u[0])}${extra && ' · ' + extra}</small>
 ${atrasado ? '<small class="av"> · atrasado</small>' : ''}${spark(p.slice(s.diaria ? -250 : -60))}</div>`;
+}
+
+function quadrante(q) {
+  if (!q.length) { $('quad').innerHTML = '<small class="av">sem dados suficientes</small>'; return; }
+  const m = Math.max(1, ...q.flatMap(p => [Math.abs(p.g), Math.abs(p.i)])) * 1.1;
+  const x = v => 200 + v / m * 190, y = v => 200 - v / m * 190, u = q.at(-1);
+  const rot = [[10, 16, 'Estagflação'], [390, 16, 'Expansão com pressão'], [10, 392, 'Desaceleração / Recessão'], [390, 392, 'Expansão']];
+  $('quad').innerHTML = `<p><b>${u.regime}</b><small>Ref.: ${br(u.mes + '-01').slice(3)} · horizontal: crescimento; vertical: inflação</small></p>
+<svg class="q" viewBox="0 0 400 400"><path d="M200 0V400M0 200H400" stroke="#21324D"/>
+${rot.map(r => `<text x="${r[0]}" y="${r[1]}" text-anchor="${r[0] > 200 ? 'end' : 'start'}">${r[2]}</text>`).join('')}
+<polyline points="${q.map(p => x(p.g) + ',' + y(p.i)).join(' ')}" fill="none" stroke="#4A80C4"/>
+${q.map((p, n) => `<circle cx="${x(p.g)}" cy="${y(p.i)}" r="${n === q.length - 1 ? 6 : 3}" fill="#4A80C4" opacity="${.3 + .7 * (n + 1) / q.length}"><title>${p.mes}: ${p.regime} (crescimento ${p.g}, inflação ${p.i})</title></circle>`).join('')}
+<text x="${x(u.g)}" y="${y(u.i) - 10}" text-anchor="middle">${br(u.mes + '-01').slice(3)}</text></svg>`;
 }
 
 fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
@@ -77,14 +98,23 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   $('cards').innerHTML = cards.join('');
   for (const k of ['anual', 'mensal']) {
     const l = (D.focus[k] || []).slice(0, k === 'anual' ? 4 : 6);
-    $(k).innerHTML = l.length ? tabela(['Período', 'Mediana (%)', 'Δ 4 semanas (p.p.)', 'Ref.'], l.map(x => {
+    $(k).innerHTML = l.length ? tabela(['Período', 'Mediana (%)', '4 semanas (p.p.)', 'Ref.'], l.map(x => {
       const d = x.h4s == null ? null : x.mediana - x.h4s;
-      return [x.ref, num(x.mediana), `<span class="${cor('down', d)}">${num(d)}</span>`, br(x.data)];
+      let med = num(x.mediana);
+      const m = k === 'anual' && S.meta.pontos.filter(p => p[0].slice(0, 4) <= x.ref).at(-1);
+      if (m && x.mediana > m[1] + 1.5) med = `<span class="sel ruim">${med} · acima do teto</span>`;
+      return [x.ref, med, d == null ? '—' : `<span class="${cor('down', d)}">${seta(d)} ${num(Math.abs(d))}</span>`, br(x.data)];
     })) : '<small class="av">sem dados</small>';
   }
+  quadrante(D.derivados.quadrante || []);
+  $('semaforo').innerHTML = (D.derivados.semaforo || []).map(p => {
+    const [c, t] = p.nota == null ? ['', 'Sem dados suficientes'] : p.nota <= -.33 ? ['bom', 'Verde'] : p.nota >= .33 ? ['ruim', 'Vermelho'] : ['av', 'Âmbar'];
+    return `<div class="c"><small>${p.pilar}</small><b class="${c}">● ${t}</b><small>Nota ${num(p.nota)}</small>${p.itens.map(i => `<div><small>${i.nome}: ${num(i.nota)} · ${br(i.ref).slice(3)}</small></div>`).join('')}</div>`;
+  }).join('') || '<small class="av">sem dados</small>';
   $('saude').innerHTML = tabela(['Fonte', 'Última referência', 'Situação'], Object.entries(D.saude).map(([k, erro]) => {
-    const s = S[k], u = s && s.pontos.at(-1);
-    return [s ? s.nome : k, u ? ref(s, u[0]) : '—', erro ? `<span class="av">usando cache: ${esc(erro)}</span>` : '<span class="bom">ok</span>'];
+    const s = S[k], u = s && (s.anual ? s.pontos.filter(p => +p[0].slice(0, 4) <= ano) : s.pontos).at(-1);
+    const f = k.startsWith('focus_') && D.focus[k.slice(6)]?.[0];
+    return [s ? s.nome : k.replace('focus_', 'Focus '), f ? br(f.data) : u ? ref(s, u[0]) : '—', erro ? `<span class="av">usando cache: ${esc(erro)}</span>` : '<span class="bom">ok</span>'];
   }));
   $('info').textContent = 'Última gravação: ' + new Date(D.gerado_em).toLocaleString('pt-BR');
 }).catch(e => { $('info').textContent = e.message; });
