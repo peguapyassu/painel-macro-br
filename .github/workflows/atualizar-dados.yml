@@ -25,23 +25,30 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # ponta atual da branch: execução enfileirada não parte de commit antigo
+          ref: ${{ github.ref }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -u scripts/atualizar.py
       - name: Commit somente se houver dado novo
+        if: github.event_name != 'pull_request'
         run: |
           git add data
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "dados: atualização automática"
-            git pull --rebase
+            git pull --rebase -X theirs  # mantém o dado recém-coletado
             git push
           fi
       - uses: actions/configure-pages@v6
+        if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
         with:
           path: .
       - id: deploy
+        if: github.event_name != 'pull_request'
         uses: actions/deploy-pages@v5
