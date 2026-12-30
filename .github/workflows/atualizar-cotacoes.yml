@@ -1,0 +1,49 @@
+name: Atualizar cotacoes
+
+on:
+  schedule:
+    - cron: "0 22 * * 1-5"   # 19h de Brasília: cotações
+    - cron: "0 10 * * 6"     # sábado: cotações + fundamentos
+  workflow_dispatch:
+    inputs:
+      fundamentos:
+        description: Recalcular fundamentos (CVM)
+        type: boolean
+        default: false
+  pull_request:
+    paths: ["scripts/atualizar_cotacoes.py", "scripts/atualizar_fundamentos.py", "config/ativos.json"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cotacoes
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -u scripts/atualizar_cotacoes.py
+      - name: Fundamentos (CVM)
+        if: github.event.schedule == '0 10 * * 6' || inputs.fundamentos == true
+        run: python -u scripts/atualizar_fundamentos.py
+      - name: Commit somente se houver dado novo
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          [ -d data ] || exit 0
+          git add data
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "dados: cotações e fundamentos"
+            git pull --rebase -X theirs
+            git push
+          fi
