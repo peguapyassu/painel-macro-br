@@ -16,14 +16,14 @@ HOJE = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3))).date()
 OLINDA = "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/"
 
 
-def baixar(url):
-    for i in range(3):
+def baixar(url, tentativas=3, timeout=60, cabecalhos=None):
+    for i in range(tentativas):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "painel-macro-br"})
-            with urllib.request.urlopen(req, timeout=60) as r:
+            req = urllib.request.Request(url, headers=cabecalhos or {"User-Agent": "painel-macro-br"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.load(r)
         except Exception:
-            if i == 2:
+            if i == tentativas - 1:
                 raise
             time.sleep(5 * (i + 1))
 
@@ -43,7 +43,11 @@ def sgs(cfg):
 
 
 def ipea(cfg):
-    d = baixar(f"http://www.ipeadata.gov.br/api/odata4/ValoresSerie(SERCODIGO='{cfg['ipea']}')")["value"]
+    # mesmos cabeçalhos do validar_fontes.py; limite curto para não travar o workflow
+    d = baixar(f"http://www.ipeadata.gov.br/api/odata4/ValoresSerie(SERCODIGO='{cfg['ipea']}')",
+               tentativas=2, timeout=25,
+               cabecalhos={"User-Agent": "Mozilla/5.0 (painel-macro; validacao)",
+                           "Accept": "application/json, text/csv, */*"})["value"]
     pontos = sorted([x["VALDATA"][:10], x["VALVALOR"]] for x in d
                     if x["VALVALOR"] is not None and x["VALDATA"][:4] >= str(HOJE.year - 11))
     if not pontos:
@@ -81,13 +85,22 @@ def derivar(series):
                                        [[d, round(v * base / nivel[d])] for d, v in pts])
 
 
-def focus(entidade, indicador="IPCA", campo="DataReferencia", extra="baseCalculo eq 0"):
+def focus(entidade, indicador="IPCA", campo="DataReferencia", extra="baseCalculo eq 0", tipos=()):
     """Mediana atual e de 28 dias antes."""
     nome = "indicador" if campo == "reuniao" and "Top5Selic" in entidade else "Indicador"
-    filtro = f"{nome} eq '{indicador}' and {extra} and Data ge '{HOJE - dt.timedelta(days=60)}'"
+    filtro = " and ".join(p for p in [f"{nome} eq '{indicador}'", extra,
+                                     f"Data ge '{HOJE - dt.timedelta(days=60)}'"] if p)
     q = urllib.parse.quote(f"$format=json&$top=5000&$orderby=Data desc&$filter={filtro}",
                            safe="$=&'")
     linhas = baixar(f"{OLINDA}{entidade}?{q}")["value"]
+    tipo = None
+    if tipos and linhas:  # Top 5: usa o primeiro tipo disponível na data mais recente
+        recente = max(x["Data"] for x in linhas)
+        existentes = {x.get("tipoCalculo") for x in linhas if x["Data"] == recente}
+        tipo = next((t for t in tipos if t in existentes), None)
+        linhas = [x for x in linhas if x.get("tipoCalculo") == tipo]
+    if not linhas:
+        raise ValueError("sem registros")
     grupos = {}
     for x in linhas:
         grupos.setdefault(x[campo] if campo else "12m", []).append((x["Data"], x.get("Mediana", x.get("mediana"))))
@@ -97,7 +110,7 @@ def focus(entidade, indicador="IPCA", campo="DataReferencia", extra="baseCalculo
         data, atual = obs[0]
         corte = str(dt.date.fromisoformat(data) - dt.timedelta(days=28))
         antes = next((v for d, v in obs if d <= corte), None)
-        saida.append({"ref": ref, "data": data, "mediana": atual, "h4s": antes})
+        saida.append({"ref": ref, "data": data, "mediana": atual, "h4s": antes, "tipo": tipo})
 
     def chave(x):  # "AAAA" ou "MM/AAAA"
         return x["ref"].split("/")[::-1]
@@ -165,9 +178,9 @@ def main():
                           "baseCalculo eq 0 and IndicadorDetalhe eq 'Saldo'"),
         **{"tri_" + k: ("ExpectativasMercadoTrimestrais", n) for k, n in [
             ("pib", "PIB Total"), ("ipca", "IPCA"), ("cambio", "Câmbio"), ("desoc", "Taxa de desocupação")]},
-        **{"top5_" + k: ("ExpectativasMercadoTop5Anuais", n, "DataReferencia", "tipoCalculo eq 'M'") for k, n in [
+        **{"top5_" + k: ("ExpectativasMercadoTop5Anuais", n, "DataReferencia", "", ("M", "C", "L")) for k, n in [
             ("pib", "PIB Total"), ("selic", "Selic"), ("cambio", "Câmbio")]},
-        "top5_reuniao": ("ExpectativasMercadoTop5Selic", "Selic", "reuniao", "tipoCalculo eq 'M'"),
+        "top5_reuniao": ("ExpectativasMercadoTop5Selic", "Selic", "reuniao", "", ("M", "C", "L")),
     }.items():
         foco[chave] = coletar("focus_" + chave, lambda: focus(*args),
                               velho.get("focus", {}).get(chave, []))
