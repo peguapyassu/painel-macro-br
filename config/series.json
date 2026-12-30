@@ -1,0 +1,20 @@
+{"series":[
+{"id":"ipca","sgs":433,"nome":"IPCA mês","un":"%","bom":"down","atraso":75},
+{"id":"ipca12","sgs":13522,"nome":"IPCA 12m","un":"%","bom":"down","atraso":75},
+{"id":"meta","sgs":13521,"nome":"Meta de inflação","un":"%","bom":"n","atraso":800,"oculto":true},
+{"id":"selic","sgs":432,"nome":"Selic meta","un":"% a.a.","bom":"n","atraso":7,"diaria":true},
+{"id":"usd","sgs":1,"nome":"USD/BRL (PTAX venda)","un":"R$","bom":"n","atraso":7,"diaria":true},
+{"id":"ibcbr","sgs":24364,"nome":"IBC-Br dessaz.","un":"índice","bom":"up","atraso":110},
+{"id":"desoc","sgs":24369,"nome":"Desocupação (PNAD)","un":"%","bom":"down","atraso":100},
+{"id":"endiv","sgs":29037,"nome":"Endividamento das famílias","un":"%","bom":"down","atraso":110},
+{"id":"compr","sgs":29034,"nome":"Comprometimento de renda","un":"%","bom":"down","atraso":110},
+{"id":"inad","sgs":21082,"nome":"Inadimplência >90d","un":"%","bom":"down","atraso":95},
+{"id":"dbgg","sgs":13762,"nome":"Dívida bruta (% PIB)","un":"%","bom":"down","atraso":110},
+{"id":"primario","sgs":5793,"nome":"Primário 12m (+ = superávit)","un":"% PIB","bom":"up","atraso":110,"inverter":true},
+{"id":"difusao","sgs":21379,"nome":"Difusão do IPCA","un":"%","bom":"down","atraso":75},
+{"id":"ex0","sgs":11427,"nome":"EX0","bom":"down","oculto":true},
+{"id":"ex3","sgs":27839,"nome":"EX3","bom":"down","oculto":true},
+{"id":"ms","sgs":4466,"nome":"MS","bom":"down","oculto":true},
+{"id":"dp","sgs":16122,"nome":"DP","bom":"down","oculto":true},
+{"id":"p55","sgs":28750,"nome":"P55","bom":"down","oculto":true}
+]}
