@@ -41,15 +41,15 @@ def sgs(cfg):
     return pontos
 
 
-def focus(entidade):
-    """Mediana atual e de 28 dias antes (baseCalculo=0) para o IPCA."""
-    filtro = f"Indicador eq 'IPCA' and baseCalculo eq 0 and Data ge '{HOJE - dt.timedelta(days=60)}'"
+def focus(entidade, indicador="IPCA", campo="DataReferencia", extra="baseCalculo eq 0"):
+    """Mediana atual e de 28 dias antes."""
+    filtro = f"Indicador eq '{indicador}' and {extra} and Data ge '{HOJE - dt.timedelta(days=60)}'"
     q = urllib.parse.quote(f"$format=json&$top=5000&$orderby=Data desc&$filter={filtro}",
                            safe="$=&'")
     linhas = baixar(f"{OLINDA}{entidade}?{q}")["value"]
     grupos = {}
     for x in linhas:
-        grupos.setdefault(x["DataReferencia"], []).append((x["Data"], x["Mediana"]))
+        grupos.setdefault(x[campo] if campo else "12m", []).append((x["Data"], x["Mediana"]))
     saida = []
     for ref, obs in grupos.items():
         obs.sort(reverse=True)
@@ -107,10 +107,27 @@ def main():
                        ("mensal", "ExpectativaMercadoMensais")]:
         foco[chave] = coletar("focus_" + chave, lambda: focus(ent),
                               velho.get("focus", {}).get(chave, []))
+    for chave, args in {
+        "anual_selic": ("ExpectativasMercadoAnuais", "Selic"),
+        "anual_pib": ("ExpectativasMercadoAnuais", "PIB Total"),
+        "anual_cambio": ("ExpectativasMercadoAnuais", "Câmbio"),
+        "selic": ("ExpectativasMercadoSelic", "Selic", "Reuniao"),
+        "top5": ("ExpectativasMercadoTop5Anuais", "IPCA", "DataReferencia", "tipoCalculo eq 'M'"),
+        "ipca12m": ("ExpectativasMercadoInflacao12Meses", "IPCA", None,
+                    "Suavizada eq 'S' and baseCalculo eq 0"),
+    }.items():
+        foco[chave] = coletar("focus_" + chave, lambda: focus(*args),
+                              velho.get("focus", {}).get(chave, []))
     if not ok:
         raise SystemExit("Todas as fontes falharam; nada foi gravado.")
 
-    derivados = {}
+    neutro = json.loads((RAIZ / "config" / "series.json").read_text(encoding="utf-8"))["juro_neutro"]
+    derivados = {"neutro": neutro}
+    reunioes, inf = foco["selic"][:8], foco["ipca12m"]
+    if len(reunioes) == 8 and inf:
+        s, i = sum(x["mediana"] for x in reunioes) / 8, inf[0]["mediana"]
+        derivados["juro_ex_ante"] = {"valor": round(((1 + s / 100) / (1 + i / 100) - 1) * 100, 2),
+                                     "selic": round(s, 2), "ipca": i, "data": inf[0]["data"]}
     try:
         derivados["nucleos12"] = nucleos(series)
         s, i = series["selic"]["pontos"][-1], series["ipca12"]["pontos"][-1]

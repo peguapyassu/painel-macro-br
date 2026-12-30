@@ -1,4 +1,4 @@
-{"series":[
+{"juro_neutro":5.0,"series":[
 {"id":"ipca","sgs":433,"nome":"IPCA mês","un":"%","bom":"down","atraso":75},
 {"id":"ipca12","sgs":13522,"nome":"IPCA 12m","un":"%","bom":"down","atraso":75},
 {"id":"meta","sgs":13521,"nome":"Meta de inflação","un":"%","bom":"n","atraso":800,"oculto":true,"anual":true},

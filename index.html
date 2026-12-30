@@ -19,21 +19,31 @@ svg{width:100%;height:36px}
 .q .r{fill:#E4EAF3;font-size:12px;paint-order:stroke;stroke:#101B2D;stroke-width:3px}
 .q g{cursor:pointer}.selo{border-left:4px solid #4A80C4;margin-bottom:10px}.selo b{font-size:20px}
 .sel{background:rgba(199,92,98,.12);border-radius:4px;padding:0 4px}
-.t{overflow-x:auto}table{width:100%;border-collapse:collapse}
+.t{overflow-x:auto}nav{display:flex;gap:4px;overflow-x:auto;margin:12px 0}nav a{color:#8EA0B8;text-decoration:none;padding:6px 10px;border-radius:6px;white-space:nowrap}nav a.on{background:#16243B;color:#4A80C4}section{display:none}section.on{display:block}table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
 </style>
 </head>
 <body>
 <main>
-<h1>Painel Macro BR · Agora</h1>
+<h1>Painel Macro BR</h1>
 <small id="info">Carregando…</small>
 <p><small><span class="bom">Verde = alívio/melhora</span> · <span class="ruim">Vermelho = pressão/piora</span> · <span class="n">Azul = neutro (Selic, câmbio)</span></small></p>
+<nav id="nav"></nav>
+<section id="agora">
 <div class="g" id="cards"></div>
 <h2>Quadrante macro · 12 meses</h2><div id="quad"></div>
 <h2>Semáforo estatístico</h2><small>Nota de −1 a +1: <span class="bom">negativa = alívio/melhora</span>; <span class="ruim">positiva = pressão/piora</span>. No Fiscal, nota positiva também é piora, inclusive no Primário (no card dele, seta para cima é melhora). Tendência do IPCA anualizada sem ajuste sazonal.</small><div class="g" id="semaforo"></div>
 <h2>Focus · IPCA anual</h2><div class="t" id="anual"></div>
 <h2>Focus · IPCA próximos meses</h2><div class="t" id="mensal"></div>
-<h2>Saúde dos dados</h2><div class="t" id="saude"></div>
+</section>
+<section id="inflacao"><h2>Inflação e juros reais</h2><div class="g"></div></section>
+<section id="atividade"><h2>Atividade, emprego e confiança</h2><div class="g"></div></section>
+<section id="credito"><h2>Crédito e famílias</h2><div class="g"></div></section>
+<section id="fiscal"><h2>Fiscal e externo</h2><div class="g"></div></section>
+<section id="focus"><h2>Matriz anual</h2><div class="t" id="matriz"></div>
+<h2>IPCA: mediana geral × Top 5 (médio prazo)</h2><div class="t" id="top5"></div>
+<h2>Selic por reunião do Copom</h2><div class="t" id="selic"></div></section>
+<section id="saudeaba"><h2>Saúde dos dados</h2><div class="t" id="saude"></div></section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -70,7 +80,7 @@ function card(nome, s, extra = '') {
   const atrasado = (Date.now() - Date.parse(u[0])) / 864e5 > s.atraso;
   return `<div class="c" title="SGS ${s.sgs || 'derivado'} · ${s.un}"><small>${nome}</small>
 <b>${valor(u[1], s.un)}</b>
-<span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${num(Math.abs(d))}${s.un === 'R$' ? '' : s.un === 'índice' ? ' pts' : ' p.p.'} ${s.diaria ? 'd/d' : 'm/m'}</span><br>
+<span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${num(Math.abs(d))}${s.un === 'R$' ? '' : ['índice', 'pts'].includes(s.un) ? ' pts' : s.un === 'US$ mi' ? ' US$ mi' : ' p.p.'} ${s.diaria ? 'd/d' : s.id === 'icei' ? 't/t' : 'm/m'}</span><br>
 <small>Ref.: ${ref(s, u[0])}${extra && ' · ' + extra}</small>
 ${atrasado ? '<small class="av"> · atrasado</small>' : ''}${spark(p.slice(s.diaria ? -250 : -60))}</div>`;
 }
@@ -132,6 +142,15 @@ Quadrante inferior esquerdo: <b style="display:inline;font-size:inherit">Recess�
   $('quad').querySelectorAll('g[data-n]').forEach(g => g.onclick = g.onpointerenter = () => { $('dica').textContent = dica(q[g.dataset.n]); });
 }
 
+const ABAS = [['agora', 'Agora'], ['inflacao', 'Inflação e juros'], ['atividade', 'Atividade'], ['credito', 'Crédito'], ['fiscal', 'Fiscal e externo'], ['focus', 'Focus'], ['saudeaba', 'Saúde']];
+function abrir() {
+  const h = ABAS.some(a => a[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'agora';
+  $('nav').innerHTML = ABAS.map(a => `<a href="#${a[0]}" class="${a[0] === h ? 'on' : ''}">${a[1]}</a>`).join('');
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === h));
+}
+addEventListener('hashchange', abrir);
+abrir();
+
 fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   if (!r.ok) throw new Error('data/dados.json não encontrado: rode o workflow "Atualizar dados".');
   return r.json();
@@ -152,6 +171,23 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
       return [x.ref, med, d == null ? '—' : `<span class="${cor('down', d)}">${seta(d)} ${num(Math.abs(d))}</span>`, br(x.data)];
     })) : '<small class="av">sem dados</small>';
   }
+  const ea = D.derivados.juro_ex_ante, n = D.derivados.neutro;
+  const exAnte = ea ? `<div class="c"><small>Juro real ex-ante</small><b class="n">${num(ea.valor)} <small>% a.a.</small></b><small>Selic média das próximas 8 reuniões ${num(ea.selic)}% · IPCA 12m esperado ${num(ea.ipca)}% · Focus ${br(ea.data)}<br>Neutro ${num(n)}%: ${ea.valor > n ? 'acima (contracionista)' : 'abaixo (estimulativo)'}</small></div>` : '';
+  $('cards').insertAdjacentHTML('beforeend', exAnte);
+  const um = id => card(S[id].nome, {...S[id], un: S[id].un || '%'}, id === 'ipca12' && S[id].pontos.length ? meta(S.meta, S[id].pontos.at(-1)[0]) : '');
+  const abas = {inflacao: ['ipca', 'ipca12', 'difusao', 'ex0', 'ex3', 'ms', 'dp', 'p55', 'selic'], atividade: ['ibcbr', 'desoc', 'icei', 'icc'],
+    credito: ['inad', 'inadpf', 'endiv', 'compr'], fiscal: ['dbgg', 'primario', 'juros', 'tc', 'balanca', 'reservas']};
+  for (const [aba, ids] of Object.entries(abas)) document.querySelector(`#${aba} .g`).innerHTML = ids.filter(i => S[i]).map(um).join('');
+  document.querySelector('#inflacao .g').insertAdjacentHTML('beforeend', exAnte + (j ? cards.find(c => c.includes('ex-post')) : ''));
+  const F = D.focus, anos = (F.anual || []).slice(0, 4).map(x => x.ref);
+  const delta = x => x.h4s == null ? '' : (d => `<small>${seta(d)} ${num(Math.abs(d))}</small>`)(Math.round((x.mediana - x.h4s) * 100) / 100);
+  $('matriz').innerHTML = tabela(['Indicador (Δ 4 sem.)', ...anos], [['IPCA %', 'anual'], ['PIB %', 'anual_pib'], ['Selic % a.a.', 'anual_selic'], ['Câmbio R$', 'anual_cambio']]
+    .map(([r, k]) => [r, ...anos.map(a => { const x = (F[k] || []).find(v => v.ref === a); return x ? `${num(x.mediana)} ${delta(x)}` : '—'; })]));
+  $('top5').innerHTML = tabela(['Ano', 'Geral', 'Top 5', 'Geral − Top 5 (p.p.)'], (F.anual || []).slice(0, 4).map(x => {
+    const t = (F.top5 || []).find(v => v.ref === x.ref);
+    return [x.ref, num(x.mediana), t ? num(t.mediana) : '—', t ? num(x.mediana - t.mediana) : '—'];
+  }));
+  $('selic').innerHTML = tabela(['Reunião', 'Mediana % a.a.', 'Δ 4 semanas', 'Ref.'], (F.selic || []).slice(0, 8).map(x => [x.ref, num(x.mediana), delta(x) || '—', br(x.data)]));
   quadrante(D.derivados.quadrante || [], S);
   $('semaforo').innerHTML = (D.derivados.semaforo || []).map(p => {
     const [c, t] = p.nota == null ? ['', 'Sem dados suficientes'] : p.nota <= -.33 ? ['bom', 'Verde'] : p.nota >= .33 ? ['ruim', 'Vermelho'] : ['av', 'Âmbar'];
