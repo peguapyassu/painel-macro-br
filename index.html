@@ -245,12 +245,12 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   $('top5').innerHTML = tabela(['Indicador', 'Ano', 'Geral', 'Top 5', 'Geral − Top 5'], [['IPCA %', 'anual', 'top5'], ['PIB %', 'anual_pib', 'top5_pib'], ['Selic % a.a.', 'anual_selic', 'top5_selic'], ['Câmbio R$', 'anual_cambio', 'top5_cambio']]
     .flatMap(([r, g, k]) => (F[g] || []).slice(0, 4).map(x => {
       const t = (F[k] || []).find(v => v.ref === x.ref);
-      return [r, x.ref, num(x.mediana), t ? num(t.mediana) : '—', t ? num(x.mediana - t.mediana) : '—'];
+      return [r, x.ref, num(x.mediana), t ? num(t.mediana) + (t.tipo && t.tipo !== 'M' ? ` <small>(tipo ${t.tipo})</small>` : '') : '<small>sem registros</small>', t ? num(x.mediana - t.mediana) : '—'];
     })));
   const tris = (F.tri_ipca || []).slice(0, 4).map(x => x.ref);
   $('tri').innerHTML = tabela(['Trimestre', ...tris], [['IPCA %', 'tri_ipca', 'down'], ['PIB %', 'tri_pib', 'up'], ['Câmbio R$', 'tri_cambio', 'n'], ['Desocupação %', 'tri_desoc', 'down']]
     .map(([r, k, bom]) => [r, ...tris.map(a => { const x = (F[k] || []).find(v => v.ref === a); return x ? `${num(x.mediana)} ${delta(x, bom)}` : '—'; })]));
-  $('selic').innerHTML = tabela(['Reunião', 'Geral % a.a.', 'Top 5', 'Δ 4 semanas', 'Ref.'], (F.selic || []).slice(0, 8).map(x => [x.ref, num(x.mediana), num((F.top5_reuniao || []).find(v => v.ref === x.ref)?.mediana), delta(x) || '—', br(x.data)]));
+  $('selic').innerHTML = tabela(['Reunião', 'Geral % a.a.', 'Top 5', 'Δ 4 semanas', 'Ref.'], (F.selic || []).slice(0, 8).map(x => [x.ref, num(x.mediana), (t => t ? num(t.mediana) + (t.tipo && t.tipo !== 'M' ? ` <small>(tipo ${t.tipo})</small>` : '') : '<small>sem registros</small>')((F.top5_reuniao || []).find(v => v.ref === x.ref)), delta(x) || '—', br(x.data)]));
   carregarMercados(F);
   quadrante(D.derivados.quadrante || [], S);
   $('semaforo').innerHTML = (D.derivados.semaforo || []).map(p => {
@@ -260,7 +260,7 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   $('saude').innerHTML = tabela(['Fonte', 'Última referência', 'Situação'], Object.entries(D.saude).map(([k, erro]) => {
     const s = S[k], u = s && (s.anual ? s.pontos.filter(p => +p[0].slice(0, 4) <= ano) : s.pontos).at(-1);
     const f = k.startsWith('focus_') && D.focus[k.slice(6)]?.[0];
-    return [s ? s.nome : k.replace('focus_', 'Focus '), f ? br(f.data) : u ? ref(s, u[0]) : D.refs?.[k] ? br(D.refs[k]) : '—', erro ? `<span class="av">usando cache: ${esc(erro)}</span>` : '<span class="bom">ok</span>'];
+    return [s ? s.nome : k.replace('focus_', 'Focus '), f ? br(f.data) : u ? ref(s, u[0]) : D.refs?.[k] ? br(D.refs[k]) : '—', erro ? `<span class="av">${(k.startsWith('focus_') ? D.focus[k.slice(6)]?.length : s ? s.pontos.length : D.refs?.[k]) ? 'usando cache' : 'sem dados'}: ${esc(erro)}</span>` : '<span class="bom">ok</span>'];
   }));
   $('info').textContent = 'Última gravação: ' + new Date(D.gerado_em).toLocaleString('pt-BR');
 }).catch(e => { $('info').textContent = e.message; });
