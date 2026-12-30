@@ -19,7 +19,7 @@ svg{width:100%;height:36px}
 .q .r{fill:#E4EAF3;font-size:12px;paint-order:stroke;stroke:#101B2D;stroke-width:3px}
 .q g{cursor:pointer}.selo{border-left:4px solid #4A80C4;margin-bottom:10px}.selo b{font-size:20px}
 .sel{background:rgba(199,92,98,.12);border-radius:4px;padding:0 4px}
-.t{overflow-x:auto}nav{display:flex;gap:4px;overflow-x:auto;margin:12px 0}nav a{color:#8EA0B8;text-decoration:none;padding:6px 10px;border-radius:6px;white-space:nowrap}nav a.on{background:#16243B;color:#4A80C4}section{display:none}section.on{display:block}table{width:100%;border-collapse:collapse}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.t{overflow-x:auto}nav{display:flex;gap:4px;overflow-x:auto;margin:12px 0}nav a{color:#8EA0B8;text-decoration:none;padding:6px 10px;border-radius:6px;white-space:nowrap}nav a.on{background:#16243B;color:#4A80C4}section{display:none}section.on{display:block}table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
 </style>
 </head>
@@ -36,18 +36,20 @@ td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
 <h2>Focus · IPCA anual</h2><div class="t" id="anual"></div>
 <h2>Focus · IPCA próximos meses</h2><div class="t" id="mensal"></div>
 </section>
-<section id="inflacao"><h2>Inflação e juros reais</h2><div class="g"></div></section>
+<section id="inflacao"><h2>Inflação e juros reais</h2><div class="g"></div><h2>Juro real</h2><div class="g2" id="juros"></div></section>
 <section id="atividade"><h2>Atividade, emprego e confiança</h2><div class="g"></div></section>
 <section id="credito"><h2>Crédito e famílias</h2><div class="g"></div></section>
 <section id="fiscal"><h2>Fiscal e externo</h2><div class="g"></div></section>
 <section id="focus"><h2>Matriz anual</h2><div class="t" id="matriz"></div>
 <h2>IPCA: mediana geral × Top 5 (médio prazo)</h2><div class="t" id="top5"></div>
 <h2>Selic por reunião do Copom</h2><div class="t" id="selic"></div></section>
+<section id="mercados"><h2>Moedas frente ao real</h2><small>R$ por unidade (PTAX/BCB, venda). Alta = real mais fraco.</small><div id="moedas"><small class="av">sem dados</small></div>
+<h2>Tesouro Direto (não é DI / ETTJ ANBIMA)</h2><div id="tesouro"><small class="av">sem dados</small></div></section>
 <section id="saudeaba"><h2>Saúde dos dados</h2><div class="t" id="saude"></div></section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const num = v => v == null ? '—' : v.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const num = v => v == null ? '—' : (Math.round(v * 100) / 100 + 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const br = d => d.split('-').reverse().join('/');
 const ref = (s, d) => s.diaria ? br(d) : s.anual ? d.slice(0, 4) : br(d).slice(3);
 const ano = new Date().getFullYear();
@@ -74,13 +76,15 @@ function meta(serie, data) {
 }
 
 function card(nome, s, extra = '') {
+  if (s.un === 'US$ mi') s = {...s, un: 'US$ bi', pontos: s.pontos.map(x => [x[0], x[1] / 1000])};
   const p = s.pontos, u = p.at(-1);
+  const casas = s.un === 'US$ bi' ? v => v.toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) : num;
   if (!u) return `<div class="c"><small>${nome}</small><b>—</b><small class="av">sem dados</small></div>`;
   const d = p.length > 1 ? Math.round((u[1] - p.at(-2)[1]) * 100) / 100 : 0;
   const atrasado = (Date.now() - Date.parse(u[0])) / 864e5 > s.atraso;
   return `<div class="c" title="SGS ${s.sgs || 'derivado'} · ${s.un}"><small>${nome}</small>
-<b>${valor(u[1], s.un)}</b>
-<span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${num(Math.abs(d))}${s.un === 'R$' ? '' : ['índice', 'pts'].includes(s.un) ? ' pts' : s.un === 'US$ mi' ? ' US$ mi' : ' p.p.'} ${s.diaria ? 'd/d' : s.id === 'icei' ? 't/t' : 'm/m'}</span><br>
+<b>${s.un === 'US$ bi' ? `<span style="white-space:nowrap">US$ ${casas(u[1])} <small>bi</small></span>` : valor(u[1], s.un)}</b>
+<span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${casas(Math.abs(d))}${s.un === 'R$' ? '' : ['índice', 'pts'].includes(s.un) ? ' pts' : s.un === 'US$ bi' ? '&nbsp;US$&nbsp;bi' : ' p.p.'} ${s.diaria ? 'd/d' : s.id === 'icei' ? 't/t' : 'm/m'}</span><br>
 <small>Ref.: ${ref(s, u[0])}${extra && ' · ' + extra}</small>
 ${atrasado ? '<small class="av"> · atrasado</small>' : ''}${spark(p.slice(s.diaria ? -250 : -60))}</div>`;
 }
@@ -131,7 +135,7 @@ function quadrante(q, S) {
 
   $('quad').innerHTML = `<div class="c selo"><b>Cenário atual: ${nome(u)} (Ref.: ${mm(u)})</b>
 <div>Crescimento <strong>${num(u.g)}</strong> · Inflação <strong>${num(u.i)}</strong></div><div>${porque}</div>
-<small>A referência é o último mês com todos os componentes. Como o IBC-Br sai mais tarde, ela pode ficar atrás do IPCA (o ICEI repete o último valor e não segura a data).</small></div>
+<small>A referência é o último mês com todos os componentes. Como o IBC-Br sai mais tarde, ela pode ficar atrás do IPCA (o índice ICEI, de confiança da indústria, repete o último valor publicado e não segura a data).</small></div>
 <svg class="q" viewBox="0 0 440 460">${fundo}<path d="M220 40V400M40 220H400" stroke="#8EA0B8" opacity=".35"/>${eixos}
 <text x="40" y="434">← Crescimento mais fraco</text><text x="400" y="434" text-anchor="end">Crescimento mais forte →</text>
 <text x="220" y="18" text-anchor="middle">↑ Pressão inflacionária</text><text x="220" y="454" text-anchor="middle">↓ Alívio da inflação</text>
@@ -142,7 +146,7 @@ Quadrante inferior esquerdo: <b style="display:inline;font-size:inherit">Recess�
   $('quad').querySelectorAll('g[data-n]').forEach(g => g.onclick = g.onpointerenter = () => { $('dica').textContent = dica(q[g.dataset.n]); });
 }
 
-const ABAS = [['agora', 'Agora'], ['inflacao', 'Inflação e juros'], ['atividade', 'Atividade'], ['credito', 'Crédito'], ['fiscal', 'Fiscal e externo'], ['focus', 'Focus'], ['saudeaba', 'Saúde']];
+const ABAS = [['agora', 'Agora'], ['inflacao', 'Inflação e juros'], ['atividade', 'Atividade'], ['credito', 'Crédito'], ['fiscal', 'Fiscal e externo'], ['focus', 'Focus'], ['mercados', 'Mercados'], ['saudeaba', 'Saúde']];
 function abrir() {
   const h = ABAS.some(a => a[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'agora';
   $('nav').innerHTML = ABAS.map(a => `<a href="#${a[0]}" class="${a[0] === h ? 'on' : ''}">${a[1]}</a>`).join('');
@@ -150,6 +154,46 @@ function abrir() {
 }
 addEventListener('hashchange', abrir);
 abrir();
+
+const dec = (v, c) => v == null ? '—' : v.toLocaleString('pt-BR', {minimumFractionDigits: c, maximumFractionDigits: c});
+const pct = v => v == null ? '—' : `<span class="n">${seta(Math.round(v * 100))} ${num(Math.abs(v))}%</span>`;
+
+function mercados(M) {
+  const moedas = l => `<div class="t">${tabela(['Moeda', 'R$', 'Ref.', 'Dia', 'Mês', 'Ano', '12m'],
+    l.map(x => [x.moeda, dec(x.valor, x.valor < .1 ? 6 : 4), br(x.ref), pct(x.dia), pct(x.mes), pct(x.ano), pct(x.m12)]))}</div>`;
+  $('moedas').innerHTML = `<h2>Principais</h2>${moedas(M.g10.filter(x => x.moeda))}<h2>Emergentes e Ásia</h2>${moedas(M.outras.filter(x => x.moeda !== 'ARS'))}<h2>Argentina (à parte)</h2>${moedas(M.outras.filter(x => x.moeda === 'ARS'))}`;
+  const T = M.tesouro;
+  if (!T) return;
+  const anos = t => (Date.parse(t.venc) - Date.parse(T.data)) / 31557600000;
+  const fam = t => t.tipo.includes('IPCA') ? 'ipca' : t.tipo.includes('Prefixado') ? 'pre' : null;
+  const curva = T.titulos.filter(t => fam(t) && t.taxa > 0).sort((a, b) => anos(a) - anos(b));
+  let svg = '';
+  if (curva.length) {
+    const xm = Math.max(...curva.map(anos)), ym = Math.ceil(Math.max(...curva.map(t => t.taxa))) + 1;
+    const x = a => 40 + a / xm * 380, y = v => 220 - v / ym * 200;
+    for (let v = 0; v <= ym; v += Math.ceil(ym / 5)) svg += `<path d="M40 ${y(v)}H420" stroke="#21324D"/><text x="34" y="${y(v) + 4}" text-anchor="end">${v}%</text>`;
+    for (let a = 0; a <= xm; a += Math.ceil(xm / 6)) svg += `<text x="${x(a)}" y="236" text-anchor="middle">${a}a</text>`;
+    for (const [f, c] of [['pre', '#4A80C4'], ['ipca', '#C99A4E']]) {
+      const p = curva.filter(t => fam(t) === f);
+      svg += `<polyline fill="none" stroke="${c}" points="${p.map(t => x(anos(t)) + ',' + y(t.taxa)).join(' ')}"/>` +
+        p.map(t => `<circle cx="${x(anos(t))}" cy="${y(t.taxa)}" r="4" stroke="${c}" stroke-width="2" fill="${t.tipo.includes('Juros') ? '#09111E' : c}"><title>${t.tipo} ${br(t.venc)}: ${num(t.taxa)}%</title></circle>`).join('');
+    }
+  }
+  // implícita: mesmo formato de cupom e IPCA+ de vencimento mais próximo (até 400 dias)
+  const cupom = t => t.tipo.includes('Juros');
+  const impl = curva.filter(t => fam(t) === 'pre').map(p => {
+    const dist = t => Math.abs(Date.parse(t.venc) - Date.parse(p.venc));
+    const r = curva.filter(t => fam(t) === 'ipca' && cupom(t) === cupom(p)).sort((a, b) => dist(a) - dist(b))[0];
+    return r && dist(r) <= 400 * 864e5 ? [br(p.venc), br(r.venc), cupom(p) ? 'com juros' : 'sem juros', num(p.taxa), num(r.taxa), num(((1 + p.taxa / 100) / (1 + r.taxa / 100) - 1) * 100)] : null;
+  }).filter(Boolean);
+  $('tesouro').innerHTML = `<small>Ref.: ${br(T.data)} · Taxa e PU de Compra Manhã (investidor comprando). No Tesouro Selic a taxa é o ágio/deságio sobre a Selic.</small>
+<svg class="q" viewBox="0 0 440 244">${svg}</svg><small><span class="n">● Prefixado (nominal)</span> · <span class="av">● IPCA+ (real)</span> · vazado = com juros semestrais</small>
+<h2>Inflação implícita (aproximação)</h2><small>(1 + prefixado) / (1 + IPCA+) − 1. Vencimentos e durações não coincidem.</small>
+<div class="t">${tabela(['Venc. prefixado', 'Venc. IPCA+', 'Tipo', 'Pré %', 'IPCA+ %', 'Implícita %'], impl)}</div>
+<h2>Títulos</h2><div class="t">${tabela(['Título', 'Vencimento', 'Taxa %', 'PU (R$)'], T.titulos.map(t => [t.tipo, br(t.venc), dec(t.taxa, 4), dec(t.pu, 2)]))}</div>`;
+}
+
+fetch('data/mercados.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject()).then(mercados).catch(() => {});
 
 fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   if (!r.ok) throw new Error('data/dados.json não encontrado: rode o workflow "Atualizar dados".');
@@ -159,7 +203,7 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   const cards = vis.map(s => card(s.nome, s, s.id === 'ipca12' && s.pontos.length ? meta(S.meta, s.pontos.at(-1)[0]) : ''));
   if (D.derivados.nucleos12) cards.push(card('Núcleos 12m (média de 5)', {pontos: D.derivados.nucleos12, un: '%', bom: 'down', atraso: 75}));
   const j = D.derivados.juro_real;
-  if (j) cards.push(`<div class="c"><small>Juro real ex-post</small><b class="n">${num(j.valor)} <small>% a.a.</small></b><small>Selic ${br(j.selic_ref)} · IPCA 12m ${br(j.ipca_ref).slice(3)} · neutro de referência 5%</small></div>`);
+  if (j) cards.push(`<div class="c"><small>Juro real ex-post</small><b class="n">${num(j.valor)} <small>% a.a.</small></b><small>Selic ${br(j.selic_ref)} · IPCA 12m ${br(j.ipca_ref).slice(3)} · <br>Juro neutro de referência: ${D.derivados.neutro}% real · ${j.valor > D.derivados.neutro ? 'acima (contracionista)' : 'abaixo (estimulativo)'}</small></div>`);
   $('cards').innerHTML = cards.join('');
   for (const k of ['anual', 'mensal']) {
     const l = (D.focus[k] || []).slice(0, k === 'anual' ? 4 : 6);
@@ -172,17 +216,17 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
     })) : '<small class="av">sem dados</small>';
   }
   const ea = D.derivados.juro_ex_ante, n = D.derivados.neutro;
-  const exAnte = ea ? `<div class="c"><small>Juro real ex-ante</small><b class="n">${num(ea.valor)} <small>% a.a.</small></b><small>Selic média das próximas 8 reuniões ${num(ea.selic)}% · IPCA 12m esperado ${num(ea.ipca)}% · Focus ${br(ea.data)}<br>Neutro ${num(n)}%: ${ea.valor > n ? 'acima (contracionista)' : 'abaixo (estimulativo)'}</small></div>` : '';
+  const exAnte = ea ? `<div class="c"><small>Juro real ex-ante</small><b class="n">${num(ea.valor)} <small>% a.a.</small></b><small>Selic média das próximas 8 reuniões ${num(ea.selic)}% · IPCA 12m esperado ${num(ea.ipca)}% · Focus ${br(ea.data)}<br>Juro neutro de referência: ${n}% real · ${ea.valor > n ? 'acima (contracionista)' : 'abaixo (estimulativo)'}</small></div>` : '';
   $('cards').insertAdjacentHTML('beforeend', exAnte);
   const um = id => card(S[id].nome, {...S[id], un: S[id].un || '%'}, id === 'ipca12' && S[id].pontos.length ? meta(S.meta, S[id].pontos.at(-1)[0]) : '');
   const abas = {inflacao: ['ipca', 'ipca12', 'difusao', 'ex0', 'ex3', 'ms', 'dp', 'p55', 'selic'], atividade: ['ibcbr', 'desoc', 'icei', 'icc'],
     credito: ['inad', 'inadpf', 'endiv', 'compr'], fiscal: ['dbgg', 'primario', 'juros', 'tc', 'balanca', 'reservas']};
   for (const [aba, ids] of Object.entries(abas)) document.querySelector(`#${aba} .g`).innerHTML = ids.filter(i => S[i]).map(um).join('');
-  document.querySelector('#inflacao .g').insertAdjacentHTML('beforeend', exAnte + (j ? cards.find(c => c.includes('ex-post')) : ''));
+  $('juros').innerHTML = (j ? cards.find(c => c.includes('ex-post')) : '') + exAnte;
   const F = D.focus, anos = (F.anual || []).slice(0, 4).map(x => x.ref);
-  const delta = x => x.h4s == null ? '' : (d => `<small>${seta(d)} ${num(Math.abs(d))}</small>`)(Math.round((x.mediana - x.h4s) * 100) / 100);
-  $('matriz').innerHTML = tabela(['Indicador (Δ 4 sem.)', ...anos], [['IPCA %', 'anual'], ['PIB %', 'anual_pib'], ['Selic % a.a.', 'anual_selic'], ['Câmbio R$', 'anual_cambio']]
-    .map(([r, k]) => [r, ...anos.map(a => { const x = (F[k] || []).find(v => v.ref === a); return x ? `${num(x.mediana)} ${delta(x)}` : '—'; })]));
+  const delta = (x, bom = 'n') => x.h4s == null ? '' : (d => `<span class="${cor(bom, d)}">${seta(d)} ${num(Math.abs(d))}</span>`)(Math.round((x.mediana - x.h4s) * 100) / 100);
+  $('matriz').innerHTML = tabela(['Indicador (Δ 4 sem.)', ...anos], [['IPCA %', 'anual', 'down'], ['PIB %', 'anual_pib', 'up'], ['Selic % a.a.', 'anual_selic', 'n'], ['Câmbio R$', 'anual_cambio', 'n']]
+    .map(([r, k, bom]) => [r, ...anos.map(a => { const x = (F[k] || []).find(v => v.ref === a); return x ? `${num(x.mediana)} ${delta(x, bom)}` : '—'; })]));
   $('top5').innerHTML = tabela(['Ano', 'Geral', 'Top 5', 'Geral − Top 5 (p.p.)'], (F.anual || []).slice(0, 4).map(x => {
     const t = (F.top5 || []).find(v => v.ref === x.ref);
     return [x.ref, num(x.mediana), t ? num(t.mediana) : '—', t ? num(x.mediana - t.mediana) : '—'];
@@ -196,7 +240,7 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   $('saude').innerHTML = tabela(['Fonte', 'Última referência', 'Situação'], Object.entries(D.saude).map(([k, erro]) => {
     const s = S[k], u = s && (s.anual ? s.pontos.filter(p => +p[0].slice(0, 4) <= ano) : s.pontos).at(-1);
     const f = k.startsWith('focus_') && D.focus[k.slice(6)]?.[0];
-    return [s ? s.nome : k.replace('focus_', 'Focus '), f ? br(f.data) : u ? ref(s, u[0]) : '—', erro ? `<span class="av">usando cache: ${esc(erro)}</span>` : '<span class="bom">ok</span>'];
+    return [s ? s.nome : k.replace('focus_', 'Focus '), f ? br(f.data) : u ? ref(s, u[0]) : D.refs?.[k] ? br(D.refs[k]) : '—', erro ? `<span class="av">usando cache: ${esc(erro)}</span>` : '<span class="bom">ok</span>'];
   }));
   $('info').textContent = 'Última gravação: ' + new Date(D.gerado_em).toLocaleString('pt-BR');
 }).catch(e => { $('info').textContent = e.message; });

@@ -8,6 +8,7 @@ import urllib.request
 from pathlib import Path
 
 from analises import calcular
+from mercados import coletar as coletar_mercados
 
 RAIZ = Path(__file__).resolve().parent.parent
 SAIDA = RAIZ / "data" / "dados.json"
@@ -121,6 +122,12 @@ def main():
     if not ok:
         raise SystemExit("Todas as fontes falharam; nada foi gravado.")
 
+    try:
+        saude_m, refs = coletar_mercados(HOJE, RAIZ)
+    except Exception as e:  # mercados nunca derruba o restante
+        saude_m, refs = {"Mercados": f"{type(e).__name__}: {e}"[:200]}, {}
+    saude.update(saude_m)
+
     neutro = json.loads((RAIZ / "config" / "series.json").read_text(encoding="utf-8"))["juro_neutro"]
     derivados = {"neutro": neutro}
     reunioes, inf = foco["selic"][:8], foco["ipca12m"]
@@ -141,7 +148,7 @@ def main():
     except Exception as e:  # análise nunca derruba a coleta
         print("Análises indisponíveis:", repr(e))
 
-    novo = {"series": series, "focus": foco, "derivados": derivados, "saude": saude}
+    novo = {"series": series, "focus": foco, "derivados": derivados, "saude": saude, "refs": refs}
     if {k: velho.get(k) for k in novo} == novo:
         print("Sem dados novos.")
         return
