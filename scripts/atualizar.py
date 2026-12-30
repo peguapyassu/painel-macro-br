@@ -92,15 +92,18 @@ def focus(entidade, indicador="IPCA", campo="DataReferencia", extra="baseCalculo
                                      f"Data ge '{HOJE - dt.timedelta(days=60)}'"] if p)
     q = urllib.parse.quote(f"$format=json&$top=5000&$orderby=Data desc&$filter={filtro}",
                            safe="$=&'")
-    linhas = baixar(f"{OLINDA}{entidade}?{q}")["value"]
+    url = f"{OLINDA}{entidade}?{q}"
+    linhas = baixar(url)["value"]
+    recebidos = len(linhas)
     tipo = None
     if tipos and linhas:  # Top 5: usa o primeiro tipo disponível na data mais recente
-        recente = max(x["Data"] for x in linhas)
+        recente = max((x["Data"] for x in linhas), default="")
         existentes = {x.get("tipoCalculo") for x in linhas if x["Data"] == recente}
         tipo = next((t for t in tipos if t in existentes), None)
         linhas = [x for x in linhas if x.get("tipoCalculo") == tipo]
     if not linhas:
-        raise ValueError("sem registros")
+        print("Focus sem registros | recebidos:", recebidos, "| URL:", url)
+        raise ValueError(f"sem registros (recebidos: {recebidos})")
     grupos = {}
     for x in linhas:
         grupos.setdefault(x[campo] if campo else "12m", []).append((x["Data"], x.get("Mediana", x.get("mediana"))))
@@ -115,8 +118,22 @@ def focus(entidade, indicador="IPCA", campo="DataReferencia", extra="baseCalculo
     def chave(x):  # "AAAA" ou "MM/AAAA"
         return x["ref"].split("/")[::-1]
     saida.sort(key=chave)
-    atual = max(x["data"] for x in saida)
+    atual = max((x["data"] for x in saida), default="")
     return [x for x in saida if x["data"] == atual]
+
+
+def surpresa(series):
+    """Última mediana Focus coletada para o mês já divulgado."""
+    out = {}
+    for chave, nome in [("ipca", "IPCA"), ("igpm", "IGP-M")]:
+        ref = series[chave]["pontos"][-1][0][:7]
+        filtro = (f"Indicador eq '{nome}' and baseCalculo eq 0 and "
+                  f"DataReferencia eq '{ref[5:]}/{ref[:4]}'")
+        q = urllib.parse.quote(f"$format=json&$top=1&$orderby=Data desc&$filter={filtro}", safe="$=&'")
+        d = baixar(f"{OLINDA}ExpectativaMercadoMensais?{q}", tentativas=2, timeout=30)["value"]
+        if d:
+            out[chave] = {"ref": ref, "mediana": d[0]["Mediana"], "data": d[0]["Data"]}
+    return out
 
 
 def nucleos(series):
@@ -217,6 +234,12 @@ def main():
         derivar(series)
     except (KeyError, IndexError) as e:
         print("Spread/concessões indisponíveis:", repr(e))
+
+    try:
+        derivados["surpresa"] = surpresa(series)
+    except Exception as e:  # informação complementar
+        print("Comparação com Focus indisponível:", repr(e))
+        derivados["surpresa"] = velho.get("derivados", {}).get("surpresa", {})
 
     novo = {"series": series, "focus": foco, "derivados": derivados, "saude": saude, "refs": refs}
     if {k: velho.get(k) for k in novo} == novo:
