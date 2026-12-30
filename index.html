@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel Macro BR</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#09111E;color:#E4EAF3;font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:16px}
+h1{font-size:20px}h2{font-size:15px;color:#4A80C4;margin-top:28px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.c{background:#101B2D;border:1px solid #21324D;border-radius:10px;padding:12px}
+small,th{color:#8EA0B8;font-weight:400}
+b{font-size:26px;display:block}
+.bom{color:#3B9A78}.ruim{color:#C75C62}.n{color:#4A80C4}.av{color:#C99A4E}
+svg{width:100%;height:36px}
+.t{overflow-x:auto}table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
+</style>
+</head>
+<body>
+<main>
+<h1>Painel Macro BR · Agora</h1>
+<small id="info">Carregando…</small>
+<div class="g" id="cards"></div>
+<h2>Focus · IPCA anual</h2><div class="t" id="anual"></div>
+<h2>Focus · IPCA próximos meses</h2><div class="t" id="mensal"></div>
+<h2>Saúde dos dados</h2><div class="t" id="saude"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const num = v => v == null ? '—' : v.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const br = d => d.split('-').reverse().join('/');
+const ref = (s, d) => s.diaria ? br(d) : br(d).slice(3);
+const esc = t => String(t).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const tabela = (cab, linhas) => `<table><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr>${linhas.map(l => `<tr>${l.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+const cor = (bom, d) => !d ? '' : bom === 'n' ? 'n' : (d > 0) === (bom === 'up') ? 'bom' : 'ruim';
+
+function spark(p) {
+  if (p.length < 2) return '';
+  const v = p.map(x => x[1]), min = Math.min(...v), amp = Math.max(...v) - min || 1;
+  const pts = v.map((y, i) => `${i / (v.length - 1) * 100},${34 - (y - min) / amp * 32}`).join(' ');
+  return `<svg viewBox="0 0 100 36" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#4A80C4" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// meta vigente no ano da referência; tolerância do CMN (a série 13521 traz só o centro)
+function meta(serie, data) {
+  const ano = data.slice(0, 4);
+  const m = serie.pontos.filter(x => x[0].slice(0, 4) <= ano).at(-1);
+  if (!m) return '';
+  const tol = ano >= '2017' ? 1.5 : 2;
+  return `Meta ${num(m[1])}% ± ${num(tol)}`;
+}
+
+function card(nome, s, extra = '') {
+  const p = s.pontos, u = p.at(-1);
+  if (!u) return `<div class="c"><small>${nome}</small><b>—</b><small class="av">sem dados</small></div>`;
+  const d = p.length > 1 ? u[1] - p.at(-2)[1] : 0;
+  const atrasado = (Date.now() - Date.parse(u[0])) / 864e5 > s.atraso;
+  return `<div class="c" title="SGS ${s.sgs || 'derivado'} · ${s.un}"><small>${nome}</small>
+<b>${num(u[1])} <small>${s.un}</small></b>
+<span class="${cor(s.bom, d)}">${d > 0 ? '▲' : d < 0 ? '▼' : '•'} ${num(Math.abs(d))}</span>
+<small>Ref.: ${ref(s, u[0])}${extra && ' · ' + extra}</small>
+${atrasado ? '<small class="av"> · atrasado</small>' : ''}${spark(p.slice(s.diaria ? -250 : -60))}</div>`;
+}
+
+fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
+  if (!r.ok) throw new Error('data/dados.json não encontrado: rode o workflow "Atualizar dados".');
+  return r.json();
+}).then(D => {
+  const S = D.series, vis = Object.values(S).filter(s => !s.oculto);
+  const cards = vis.map(s => card(s.nome, s, s.id === 'ipca12' && s.pontos.length ? meta(S.meta, s.pontos.at(-1)[0]) : ''));
+  if (D.derivados.nucleos12) cards.push(card('Núcleos 12m (média de 5)', {pontos: D.derivados.nucleos12, un: '%', bom: 'down', atraso: 75}));
+  const j = D.derivados.juro_real;
+  if (j) cards.push(`<div class="c"><small>Juro real ex-post</small><b class="n">${num(j.valor)} <small>% a.a.</small></b><small>Selic ${br(j.selic_ref)} · IPCA 12m ${br(j.ipca_ref).slice(3)} · neutro de referência 5%</small></div>`);
+  $('cards').innerHTML = cards.join('');
+  for (const k of ['anual', 'mensal']) {
+    const l = (D.focus[k] || []).slice(0, k === 'anual' ? 4 : 6);
+    $(k).innerHTML = l.length ? tabela(['Período', 'Mediana (%)', 'Δ 4 semanas (p.p.)', 'Ref.'], l.map(x => {
+      const d = x.h4s == null ? null : x.mediana - x.h4s;
+      return [x.ref, num(x.mediana), `<span class="${cor('down', d)}">${num(d)}</span>`, br(x.data)];
+    })) : '<small class="av">sem dados</small>';
+  }
+  $('saude').innerHTML = tabela(['Fonte', 'Última referência', 'Situação'], Object.entries(D.saude).map(([k, erro]) => {
+    const s = S[k], u = s && s.pontos.at(-1);
+    return [s ? s.nome : k, u ? ref(s, u[0]) : '—', erro ? `<span class="av">usando cache: ${esc(erro)}</span>` : '<span class="bom">ok</span>'];
+  }));
+  $('info').textContent = 'Última gravação: ' + new Date(D.gerado_em).toLocaleString('pt-BR');
+}).catch(e => { $('info').textContent = e.message; });
+</script>
+</body>
+</html>
