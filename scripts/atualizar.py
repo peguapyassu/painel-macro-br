@@ -42,15 +42,55 @@ def sgs(cfg):
     return pontos
 
 
+def ipea(cfg):
+    d = baixar(f"http://www.ipeadata.gov.br/api/odata4/ValoresSerie(SERCODIGO='{cfg['ipea']}')")["value"]
+    pontos = sorted([x["VALDATA"][:10], x["VALVALOR"]] for x in d
+                    if x["VALVALOR"] is not None and x["VALDATA"][:4] >= str(HOJE.year - 11))
+    if not pontos:
+        raise ValueError("resposta vazia")
+    return pontos
+
+
+def derivar(series):
+    """Spread IGP-M − IPCA e concessões a preços do último IPCA."""
+    ipca, igpm = dict(series["ipca"]["pontos"]), dict(series["igpm"]["pontos"])
+    datas = sorted(set(ipca) & set(igpm))
+
+    def acum(s, i):
+        f = 1.0
+        for d in datas[i - 11:i + 1]:
+            f *= 1 + s[d] / 100
+        return (f - 1) * 100
+
+    def nova(nome, un, aba, pontos):
+        return {"nome": nome, "un": un, "bom": "n", "atraso": 95, "aba": aba, "oculto": True, "pontos": pontos}
+
+    series["sp_m"] = nova("IGP-M − IPCA (mês)", "p.p.", "inflacao",
+                          [[d, round(igpm[d] - ipca[d], 2)] for d in datas])
+    series["sp_12"] = nova("IGP-M − IPCA (12m)", "p.p.", "inflacao",
+                           [[datas[i], round(acum(igpm, i) - acum(ipca, i), 2)] for i in range(11, len(datas))])
+    nivel, f = {}, 1.0
+    for d, v in series["ipca"]["pontos"]:
+        f *= 1 + v / 100
+        nivel[d] = f
+    for k in ["conc", "concpj", "concpf"]:
+        pts = [(d, v) for d, v in series[k]["pontos"] if d in nivel]
+        if pts:
+            base = nivel[pts[-1][0]]
+            series[k + "_real"] = nova(series[k]["nome"] + " reais (IPCA, sem ajuste sazonal)", "R$ mi", "credito",
+                                       [[d, round(v * base / nivel[d])] for d, v in pts])
+
+
 def focus(entidade, indicador="IPCA", campo="DataReferencia", extra="baseCalculo eq 0"):
     """Mediana atual e de 28 dias antes."""
-    filtro = f"Indicador eq '{indicador}' and {extra} and Data ge '{HOJE - dt.timedelta(days=60)}'"
+    nome = "indicador" if campo == "reuniao" and "Top5Selic" in entidade else "Indicador"
+    filtro = f"{nome} eq '{indicador}' and {extra} and Data ge '{HOJE - dt.timedelta(days=60)}'"
     q = urllib.parse.quote(f"$format=json&$top=5000&$orderby=Data desc&$filter={filtro}",
                            safe="$=&'")
     linhas = baixar(f"{OLINDA}{entidade}?{q}")["value"]
     grupos = {}
     for x in linhas:
-        grupos.setdefault(x[campo] if campo else "12m", []).append((x["Data"], x["Mediana"]))
+        grupos.setdefault(x[campo] if campo else "12m", []).append((x["Data"], x.get("Mediana", x.get("mediana"))))
     saida = []
     for ref, obs in grupos.items():
         obs.sort(reverse=True)
@@ -102,7 +142,7 @@ def main():
 
     for c in cfg:
         ant = velho.get("series", {}).get(c["id"], {}).get("pontos", [])
-        series[c["id"]] = {**c, "pontos": coletar(c["id"], lambda: sgs(c), ant)}
+        series[c["id"]] = {**c, "pontos": coletar(c["id"], lambda: ipea(c) if "ipea" in c else sgs(c), ant)}
     foco = {}
     for chave, ent in [("anual", "ExpectativasMercadoAnuais"),
                        ("mensal", "ExpectativaMercadoMensais")]:
@@ -116,6 +156,18 @@ def main():
         "top5": ("ExpectativasMercadoTop5Anuais", "IPCA", "DataReferencia", "tipoCalculo eq 'M'"),
         "ipca12m": ("ExpectativasMercadoInflacao12Meses", "IPCA", None,
                     "Suavizada eq 'S' and baseCalculo eq 0"),
+        **{"anual_" + k: ("ExpectativasMercadoAnuais", n) for k, n in [
+            ("serv", "IPCA Serviços"), ("livres", "IPCA Livres"), ("adm", "IPCA Administrados"),
+            ("igpm", "IGP-M"), ("desoc", "Taxa de desocupação"), ("dbgg", "Dívida bruta do governo geral"),
+            ("dlsp", "Dívida líquida do setor público"), ("primario", "Resultado primário"),
+            ("nominal", "Resultado nominal"), ("cc", "Conta corrente"), ("idp", "Investimento direto no país")]},
+        "anual_balanca": ("ExpectativasMercadoAnuais", "Balança comercial", "DataReferencia",
+                          "baseCalculo eq 0 and IndicadorDetalhe eq 'Saldo'"),
+        **{"tri_" + k: ("ExpectativasMercadoTrimestrais", n) for k, n in [
+            ("pib", "PIB Total"), ("ipca", "IPCA"), ("cambio", "Câmbio"), ("desoc", "Taxa de desocupação")]},
+        **{"top5_" + k: ("ExpectativasMercadoTop5Anuais", n, "DataReferencia", "tipoCalculo eq 'M'") for k, n in [
+            ("pib", "PIB Total"), ("selic", "Selic"), ("cambio", "Câmbio")]},
+        "top5_reuniao": ("ExpectativasMercadoTop5Selic", "Selic", "reuniao", "tipoCalculo eq 'M'"),
     }.items():
         foco[chave] = coletar("focus_" + chave, lambda: focus(*args),
                               velho.get("focus", {}).get(chave, []))
@@ -147,6 +199,11 @@ def main():
         derivados.update(calcular(series, derivados["nucleos12"], HOJE))
     except Exception as e:  # análise nunca derruba a coleta
         print("Análises indisponíveis:", repr(e))
+
+    try:
+        derivar(series)
+    except (KeyError, IndexError) as e:
+        print("Spread/concessões indisponíveis:", repr(e))
 
     novo = {"series": series, "focus": foco, "derivados": derivados, "saude": saude, "refs": refs}
     if {k: velho.get(k) for k in novo} == novo:

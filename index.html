@@ -41,7 +41,8 @@ td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
 <section id="credito"><h2>Crédito e famílias</h2><div class="g"></div></section>
 <section id="fiscal"><h2>Fiscal e externo</h2><div class="g"></div></section>
 <section id="focus"><h2>Matriz anual</h2><div class="t" id="matriz"></div>
-<h2>IPCA: mediana geral × Top 5 (médio prazo)</h2><div class="t" id="top5"></div>
+<h2>Matriz trimestral</h2><div class="t" id="tri"></div>
+<h2>Mediana geral × Top 5 (médio prazo)</h2><div class="t" id="top5"></div>
 <h2>Selic por reunião do Copom</h2><div class="t" id="selic"></div></section>
 <section id="mercados"><h2>Moedas frente ao real</h2><small>R$ por unidade (PTAX/BCB, venda). Alta = real mais fraco.</small><div id="moedas"><small class="av">sem dados</small></div>
 <h2>Tesouro Direto (não é DI / ETTJ ANBIMA)</h2><div id="tesouro"><small class="av">sem dados</small></div></section>
@@ -76,16 +77,17 @@ function meta(serie, data) {
 }
 
 function card(nome, s, extra = '') {
-  if (s.un === 'US$ mi') s = {...s, un: 'US$ bi', pontos: s.pontos.map(x => [x[0], x[1] / 1000])};
+  if (s.un.endsWith(' mi')) s = {...s, un: s.un.replace(' mi', ' bi'), pontos: s.pontos.map(x => [x[0], x[1] / 1000])};
   const p = s.pontos, u = p.at(-1);
-  const casas = s.un === 'US$ bi' ? v => v.toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) : num;
+  const bi = s.un.endsWith(' bi'), n = bi ? 1 : s.casas;
+  const casas = n == null ? num : v => dec(v, n);
   if (!u) return `<div class="c"><small>${nome}</small><b>—</b><small class="av">sem dados</small></div>`;
   const d = p.length > 1 ? Math.round((u[1] - p.at(-2)[1]) * 100) / 100 : 0;
   const atrasado = (Date.now() - Date.parse(u[0])) / 864e5 > s.atraso;
-  return `<div class="c" title="SGS ${s.sgs || 'derivado'} · ${s.un}"><small>${nome}</small>
-<b>${s.un === 'US$ bi' ? `<span style="white-space:nowrap">US$ ${casas(u[1])} <small>bi</small></span>` : valor(u[1], s.un)}</b>
-<span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${casas(Math.abs(d))}${s.un === 'R$' ? '' : ['índice', 'pts'].includes(s.un) ? ' pts' : s.un === 'US$ bi' ? '&nbsp;US$&nbsp;bi' : ' p.p.'} ${s.diaria ? 'd/d' : s.id === 'icei' ? 't/t' : 'm/m'}</span><br>
-<small>Ref.: ${ref(s, u[0])}${extra && ' · ' + extra}</small>
+  return `<div class="c" title="${s.sgs ? 'SGS ' + s.sgs : s.ipea || 'derivado'} · ${s.un}"><small>${nome}</small>
+<b>${bi ? `<span style="white-space:nowrap">${s.un.slice(0, -3)} ${casas(u[1])} <small>bi</small></span>` : valor(u[1], s.un)}</b>
+<span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${casas(Math.abs(d))}${s.un === 'R$' ? '' : ['índice', 'pts'].includes(s.un) ? ' pts' : bi ? `&nbsp;${s.un.slice(0, -3)}&nbsp;bi` : s.un === 'vagas' ? ' vagas' : ' p.p.'} ${s.diaria ? 'd/d' : s.per || (s.id === 'icei' ? 't/t' : 'm/m')}</span><br>
+<small>Ref.: ${ref(s, u[0])}${s.mtd && u[0].slice(0, 7) === new Date().toISOString().slice(0, 7) ? ' (parcial, MTD)' : ''}${extra && ' · ' + extra}</small>
 ${atrasado ? '<small class="av"> · atrasado</small>' : ''}${spark(p.slice(s.diaria ? -250 : -60))}</div>`;
 }
 
@@ -158,7 +160,7 @@ abrir();
 const dec = (v, c) => v == null ? '—' : v.toLocaleString('pt-BR', {minimumFractionDigits: c, maximumFractionDigits: c});
 const pct = v => v == null ? '—' : `<span class="n">${seta(Math.round(v * 100))} ${num(Math.abs(v))}%</span>`;
 
-function mercados(M) {
+function mercados(M, F) {
   const moedas = l => `<div class="t">${tabela(['Moeda', 'R$', 'Ref.', 'Dia', 'Mês', 'Ano', '12m'],
     l.map(x => [x.moeda, dec(x.valor, x.valor < .1 ? 6 : 4), br(x.ref), pct(x.dia), pct(x.mes), pct(x.ano), pct(x.m12)]))}</div>`;
   $('moedas').innerHTML = `<h2>Principais</h2>${moedas(M.g10.filter(x => x.moeda))}<h2>Emergentes e Ásia</h2>${moedas(M.outras.filter(x => x.moeda !== 'ARS'))}<h2>Argentina (à parte)</h2>${moedas(M.outras.filter(x => x.moeda === 'ARS'))}`;
@@ -190,10 +192,19 @@ function mercados(M) {
 <svg class="q" viewBox="0 0 440 244">${svg}</svg><small><span class="n">● Prefixado (nominal)</span> · <span class="av">● IPCA+ (real)</span> · vazado = com juros semestrais</small>
 <h2>Inflação implícita (aproximação)</h2><small>(1 + prefixado) / (1 + IPCA+) − 1. Vencimentos e durações não coincidem.</small>
 <div class="t">${tabela(['Venc. prefixado', 'Venc. IPCA+', 'Tipo', 'Pré %', 'IPCA+ %', 'Implícita %'], impl)}</div>
+<h2>Implícita × Focus</h2><small><span class="av">■ implícita do Tesouro</span> · <span class="n">■ média das medianas anuais de IPCA do Focus até o vencimento (só os anos disponíveis)</span></small>
+${impl.map(r => {
+    const a = F.anual.filter(x => +x.ref <= +r[0].slice(6) && Date.parse(x.ref + '-12-31') - Date.parse(T.data) > 90 * 864e5);
+    if (!a.length) return '';
+    const foco = a.reduce((s, x) => s + x.mediana, 0) / a.length;
+    const barra = (v, c) => `<div style="background:${c};height:8px;margin:2px 0;width:${Math.max(0, Math.min(100, v * 10))}%"></div>`;
+    const imp = parseFloat(r[5].replace(',', '.'));
+    return `<div><small>${r[0]} (${r[2]}): ${r[5]}% × ${num(foco)}%</small>${barra(imp, '#C99A4E')}${barra(foco, '#4A80C4')}</div>`;
+  }).join('')}
 <h2>Títulos</h2><div class="t">${tabela(['Título', 'Vencimento', 'Taxa %', 'PU (R$)'], T.titulos.map(t => [t.tipo, br(t.venc), dec(t.taxa, 4), dec(t.pu, 2)]))}</div>`;
 }
 
-fetch('data/mercados.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject()).then(mercados).catch(() => {});
+const carregarMercados = F => fetch('data/mercados.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject()).then(M => mercados(M, F)).catch(() => {});
 
 fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   if (!r.ok) throw new Error('data/dados.json não encontrado: rode o workflow "Atualizar dados".');
@@ -223,15 +234,24 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
     credito: ['inad', 'inadpf', 'endiv', 'compr'], fiscal: ['dbgg', 'primario', 'juros', 'tc', 'balanca', 'reservas']};
   for (const [aba, ids] of Object.entries(abas)) document.querySelector(`#${aba} .g`).innerHTML = ids.filter(i => S[i]).map(um).join('');
   $('juros').innerHTML = (j ? cards.find(c => c.includes('ex-post')) : '') + exAnte;
+  Object.values(S).filter(s => s.aba && s.pontos.length).forEach(s => document.querySelector(`#${s.aba} .g`).insertAdjacentHTML('beforeend', card(s.nome, s)));
   const F = D.focus, anos = (F.anual || []).slice(0, 4).map(x => x.ref);
   const delta = (x, bom = 'n') => x.h4s == null ? '' : (d => `<span class="${cor(bom, d)}">${seta(d)} ${num(Math.abs(d))}</span>`)(Math.round((x.mediana - x.h4s) * 100) / 100);
-  $('matriz').innerHTML = tabela(['Indicador (Δ 4 sem.)', ...anos], [['IPCA %', 'anual', 'down'], ['PIB %', 'anual_pib', 'up'], ['Selic % a.a.', 'anual_selic', 'n'], ['Câmbio R$', 'anual_cambio', 'n']]
+  $('matriz').innerHTML = tabela(['Indicador (Δ 4 sem.)', ...anos], [['IPCA %', 'anual', 'down'], ['IPCA Serviços %', 'anual_serv', 'down'], ['IPCA Livres %', 'anual_livres', 'down'], ['IPCA Administrados %', 'anual_adm', 'down'], ['IGP-M %', 'anual_igpm', 'down'],
+    ['PIB %', 'anual_pib', 'up'], ['Desocupação %', 'anual_desoc', 'down'], ['Selic % a.a.', 'anual_selic', 'n'], ['Câmbio R$', 'anual_cambio', 'n'],
+    ['Dívida bruta % PIB', 'anual_dbgg', 'down'], ['DLSP % PIB', 'anual_dlsp', 'down'], ['Primário % PIB', 'anual_primario', 'up'], ['Nominal % PIB', 'anual_nominal', 'up'],
+    ['Balança US$ bi', 'anual_balanca', 'up'], ['Conta corrente US$ bi', 'anual_cc', 'up'], ['IDP US$ bi', 'anual_idp', 'up']]
     .map(([r, k, bom]) => [r, ...anos.map(a => { const x = (F[k] || []).find(v => v.ref === a); return x ? `${num(x.mediana)} ${delta(x, bom)}` : '—'; })]));
-  $('top5').innerHTML = tabela(['Ano', 'Geral', 'Top 5', 'Geral − Top 5 (p.p.)'], (F.anual || []).slice(0, 4).map(x => {
-    const t = (F.top5 || []).find(v => v.ref === x.ref);
-    return [x.ref, num(x.mediana), t ? num(t.mediana) : '—', t ? num(x.mediana - t.mediana) : '—'];
-  }));
-  $('selic').innerHTML = tabela(['Reunião', 'Mediana % a.a.', 'Δ 4 semanas', 'Ref.'], (F.selic || []).slice(0, 8).map(x => [x.ref, num(x.mediana), delta(x) || '—', br(x.data)]));
+  $('top5').innerHTML = tabela(['Indicador', 'Ano', 'Geral', 'Top 5', 'Geral − Top 5'], [['IPCA %', 'anual', 'top5'], ['PIB %', 'anual_pib', 'top5_pib'], ['Selic % a.a.', 'anual_selic', 'top5_selic'], ['Câmbio R$', 'anual_cambio', 'top5_cambio']]
+    .flatMap(([r, g, k]) => (F[g] || []).slice(0, 4).map(x => {
+      const t = (F[k] || []).find(v => v.ref === x.ref);
+      return [r, x.ref, num(x.mediana), t ? num(t.mediana) : '—', t ? num(x.mediana - t.mediana) : '—'];
+    })));
+  const tris = (F.tri_ipca || []).slice(0, 4).map(x => x.ref);
+  $('tri').innerHTML = tabela(['Trimestre', ...tris], [['IPCA %', 'tri_ipca', 'down'], ['PIB %', 'tri_pib', 'up'], ['Câmbio R$', 'tri_cambio', 'n'], ['Desocupação %', 'tri_desoc', 'down']]
+    .map(([r, k, bom]) => [r, ...tris.map(a => { const x = (F[k] || []).find(v => v.ref === a); return x ? `${num(x.mediana)} ${delta(x, bom)}` : '—'; })]));
+  $('selic').innerHTML = tabela(['Reunião', 'Geral % a.a.', 'Top 5', 'Δ 4 semanas', 'Ref.'], (F.selic || []).slice(0, 8).map(x => [x.ref, num(x.mediana), num((F.top5_reuniao || []).find(v => v.ref === x.ref)?.mediana), delta(x) || '—', br(x.data)]));
+  carregarMercados(F);
   quadrante(D.derivados.quadrante || [], S);
   $('semaforo').innerHTML = (D.derivados.semaforo || []).map(p => {
     const [c, t] = p.nota == null ? ['', 'Sem dados suficientes'] : p.nota <= -.33 ? ['bom', 'Verde'] : p.nota >= .33 ? ['ruim', 'Vermelho'] : ['av', 'Âmbar'];
