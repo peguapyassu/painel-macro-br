@@ -93,9 +93,9 @@ function card(nome, s, extra = '') {
   const k = s.id || nome;
   REG[k] = {nome, s};
   return `<div class="c" data-k="${k}" title="${s.sgs ? 'SGS ' + s.sgs : s.ipea || 'derivado'} · ${s.un}"><button class="i" data-i="${k}" aria-label="Sobre ${nome}">i</button><small>${nome}</small>
-<b>${bi ? `<span style="white-space:nowrap">${s.un.slice(0, -3)} ${casas(u[1])} <small>bi</small></span>` : valor(u[1], s.un)}</b>
+<b>${s.un !== 'R$' && !bi ? `${casas(u[1])} <small>${s.un}</small>` : bi ? `<span style="white-space:nowrap">${s.un.slice(0, -3)} ${casas(u[1])} <small>bi</small></span>` : valor(u[1], s.un)}</b>
 <span class="${cor(s.bom, d)}">${seta(d)} ${s.un === 'R$' ? 'R$ ' : ''}${casas(Math.abs(d))}${s.un === 'R$' ? '' : ['índice', 'pts'].includes(s.un) ? ' pts' : bi ? `&nbsp;${s.un.slice(0, -3)}&nbsp;bi` : s.un === 'vagas' ? ' vagas' : ' p.p.'} ${s.diaria ? 'd/d' : s.per || (s.id === 'icei' ? 't/t' : 'm/m')}</span><br>
-<small>Ref.: ${ref(s, u[0])}${s.mtd && u[0].slice(0, 7) === new Date().toISOString().slice(0, 7) ? ' (parcial, MTD)' : ''}${extra && ' · ' + extra}</small>
+<small>Ref.: ${ref(s, u[0])}${s.mtd && u[0].slice(0, 7) === new Date().toISOString().slice(0, 7) ? ' (parcial, MTD)' : ''}${s.nome.includes('reais (IPCA') ? ' · a preços de ' + br(u[0]).slice(3) : ''}${extra && ' · ' + extra}</small>
 ${atrasado ? '<small class="av"> · atrasado</small>' : ''}${spark(p.slice(s.diaria ? -250 : -60))}</div>`;
 }
 
@@ -209,7 +209,7 @@ ${impl.map(r => {
     const foco = a.reduce((s, x) => s + x.mediana, 0) / a.length;
     const barra = (v, c) => `<div style="background:${c};height:8px;margin:2px 0;width:${Math.max(0, Math.min(100, v * 10))}%"></div>`;
     const imp = parseFloat(r[5].replace(',', '.'));
-    return `<div><small>${r[0]} (${r[2]}): ${r[5]}% × ${num(foco)}%</small>${barra(imp, '#C99A4E')}${barra(foco, '#4A80C4')}</div>`;
+    return `<div><small>${r[0]} (${r[2]}): implícita ${r[5]}% × Focus ${num(foco)}% (média ${a.length > 1 ? a[0].ref + '–' + a.at(-1).ref : a[0].ref})</small>${barra(imp, '#C99A4E')}${barra(foco, '#4A80C4')}</div>`;
   }).join('')}
 <h2>Títulos</h2><div class="t">${tabela(['Título', 'Vencimento', 'Taxa %', 'PU (R$)'], T.titulos.map(t => [t.tipo, br(t.venc), dec(t.taxa, 4), dec(t.pu, 2)]))}</div>`;
 }
@@ -266,7 +266,7 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   carregarMercados(F);
   quadrante(D.derivados.quadrante || [], S);
   $('semaforo').innerHTML = (D.derivados.semaforo || []).map(p => {
-    const [c, t] = p.nota == null ? ['', 'Sem dados suficientes'] : p.nota <= -.33 ? ['bom', 'Verde'] : p.nota >= .33 ? ['ruim', 'Vermelho'] : ['av', 'Âmbar'];
+    const [c, t] = p.nota == null ? ['', 'Sem dados suficientes'] : p.nota <= -.33 ? ['bom', 'Alívio'] : p.nota >= .33 ? ['ruim', 'Pressão'] : ['av', 'Atenção'];
     return `<div class="c"><small>${p.pilar}</small><b class="${c}">● ${t}</b><small>Nota ${num(p.nota)}</small>${p.itens.map(i => `<div><small>${i.nome}: nota ${num(i.nota)} · ref. ${br(i.ref).slice(3)}</small></div>`).join('')}</div>`;
   }).join('') || '<small class="av">sem dados</small>';
   const assunto = {serv: 'IPCA Serviços', livres: 'IPCA Livres', adm: 'IPCA Administrados', igpm: 'IGP-M', desoc: 'Desocupação', dbgg: 'Dívida bruta', dlsp: 'Dívida líquida', primario: 'Resultado primário', nominal: 'Resultado nominal', cc: 'Conta corrente', idp: 'IDP', balanca: 'Balança comercial', selic: 'Selic', pib: 'PIB', cambio: 'Câmbio', ipca: 'IPCA', reuniao: 'Selic por reunião'};

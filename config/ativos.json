@@ -1,0 +1,15 @@
+{
+"indices_b3":["IBOV","IFIX","IFNC","ICON","IMAT","IEE","IMOB","SMLL","IDIV","IAGRO","UTIL","INDX","ITAG","IBEE","IFBOI","IFMILHO"],
+"yahoo":{
+ "refs_br":{"IBOV":"^BVSP","EWZ":"EWZ"},
+ "global":{"S&P 500":"^GSPC","Nasdaq 100":"^NDX","Dow Jones":"^DJI","Euro Stoxx 50":"^STOXX50E","Nikkei 225":"^N225","VIX":"^VIX","DXY":"DX-Y.NYB","US10Y yield %":"^TNX","T-Note 10Y preço futuro":"ZN=F","US02Y yield futuro (opcional)":"2YY=F","Hang Seng (opcional)":"^HSI"},
+ "commodities":{"Brent":"BZ=F","Ouro":"GC=F","Cobre":"HG=F","Prata":"SI=F","Soja":"ZS=F","Milho":"ZC=F","Café":"KC=F","Boi gordo (EUA)":"LE=F","Minério de ferro":"TIO=F"},
+ "cripto":{"BTC":"BTC-USD","ETH":"ETH-USD","XRP":"XRP-USD","SOL":"SOL-USD"}
+},
+"fred":{"US02Y":"DGS2","US10Y":"DGS10","TIPS 10Y":"DFII10","Brent":"DCOILBRENTEU","Minério de ferro (mensal)":"PIORECRUSDM"},
+"fora_do_coletor":{"IGMI-C":"FGV, periodicidade própria; não é cotação de pregão"},
+"acoes":["ITUB4","ITSA4","BBAS3","BPAC11","BBDC4","PSSA3","LREN3","CEAB3","VIVA3","ABEV3","NATU3","COGN3","BEEF3","RADL3","FLRY3","RDOR3","AXIA3","ENEV3","CMIG4","CSMG3","TAEE11","SBSP3","PETR4","PRIO3","VBBR3","UGPA3","CSAN3","VALE3","GGBR4","CSNA3","USIM5","CMIN3","BRAP4","SUZB3","KLBN11","WEGE3","RAIL3","RENT3","MULT3","VIVT3"],
+"units":["BPAC11","KLBN11","TAEE11"],
+"fiis":["XPML11","MXRF11","XPLG11","BTLG11","HGCR11","KNRI11","KNCR11","VGIR11","CPTS11","HGLG11","VISC11","HSML11","HGRE11","HGRU11"],
+"fiagros":["KNCA11","VGIA11"]
+}
