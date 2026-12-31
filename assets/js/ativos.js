@@ -6,7 +6,10 @@ const SETORES = {'Financeiro/Seguros': 'ITUB4 ITSA4 BBAS3 BPAC11 BBDC4 PSSA3', '
 const setor = t => Object.keys(SETORES).find(s => SETORES[s].split(' ').indexOf(t) >= 0) || '—';
 const UNID = {Brent: 'barril', Ouro: 'onça troy', Cobre: 'libra', Prata: 'onça troy', 'Minério': 'tonelada', Soja: 'bushel', Milho: 'bushel', 'Café': 'libra', Boi: 'libra'};
 const el = id => document.getElementById(id);
-const fmt = (v, c = 2) => v == null ? '—' : dec(v, c);
+const fmt = (v, c = 2) => v == null ? '—' : Number(v).toLocaleString('pt-BR', {minimumFractionDigits: c, maximumFractionDigits: c});
+if (document.head) document.head.insertAdjacentHTML('beforeend', '<style>#painel td{white-space:nowrap}</style>');
+const datas = chaves => [...new Set(chaves.map(k => C.ativos[k] && C.ativos[k].ref).filter(Boolean))].sort().map(d => br(d)).join(' e ') || '—';
+const cabData = txt => `<p><small>Cotações: ${txt}</small></p>`;
 const nome = k => k.replace(' (opcional)', '');
 let C = null, F = {acoes: {}, fundos: {}, saude: {}, notas: {}}, aba = 'indices', filtro = '', busca = '', ordem = [0, 1];
 
@@ -38,18 +41,20 @@ function listaAtivos(fundos) {
   const linhas = chaves.map(k => {
     const a = C.ativos[k], f = base[k] || {};
     const tipo = fundos ? (a.grupo === 'fiagros' ? 'Fiagro' : 'FII') : setor(k);
-    const comum = [k, tipo, a.valor, a.dia, a.mes, a.ano, a.m12], celulas = [link(k, k + (f.base === 'ind' ? ' *' : '')), tipo, 'R$ ' + fmt(a.valor), ...vars(a)];
+    const celulas = [link(k, k + (f.base === 'ind' ? ' *' : '')), tipo, 'R$ ' + fmt(a.valor)];
+    const vp = f.vp_cota != null ? f.vp_cota : f.pvp ? a.valor / f.pvp : null;
     const inf = f.informe ? br(f.informe).replace('-', '/') : '—';
     const bal = f.balanco ? `${Math.ceil(+f.balanco.slice(5, 7) / 3)}T${f.balanco.slice(2, 4)}` : '—';
     return fundos
-      ? {v: [...comum, f.pvp, f.dy12m, f.p_proventos, f.cotistas, f.informe], h: [...celulas, fmt(f.pvp), f.dy12m == null ? '—' : fmt(f.dy12m) + '%', fmt(f.p_proventos), fmt(f.cotistas, 0), inf]}
-      : {v: [...comum, f.pvp, f.balanco], h: [...celulas, fmt(f.pvp) + (f.ajuste_acoes_x1000 ? ' †' : ''), bal]};
+      ? {v: [k, tipo, a.valor, vp, f.pvp, f.dy12m, f.p_proventos, a.dia, a.mes, a.ano, a.m12, f.cotistas, f.informe], h: [...celulas, vp == null ? '—' : 'R$ ' + fmt(vp), fmt(f.pvp), f.dy12m == null ? '—' : fmt(f.dy12m) + '%', fmt(f.p_proventos), ...vars(a), fmt(f.cotistas, 0), inf]}
+      : {v: [k, tipo, a.valor, a.dia, a.mes, a.ano, a.m12, f.pvp, f.balanco], h: [...celulas, ...vars(a), fmt(f.pvp) + (f.ajuste_acoes_x1000 ? ' †' : ''), bal]};
   }).filter(l => (!filtro || l.v[1] === filtro) && l.v[0].toLowerCase().indexOf(busca.toLowerCase()) >= 0);
-  const nota = fundos ? `P/Proventos 12m = 1 / DY 12m e substitui o P/L contábil. ${(F.notas || {}).dy12m || ''}`
+  const nota = fundos ? `P/Proventos 12m = 1 / DY 12m e substitui o P/L contábil. ${((F.notas || {}).dy12m || '').replace(/^p/, 'P')}`
     : '* balanço individual. † ações ajustadas ×1.000. P/VP informa menos em empresas com poucos ativos físicos. Units: BPAC11 = 3, KLBN11 = 5, TAEE11 = 3 ações.';
-  return `<p><select id="filtro"><option value="">Todos</option>${tipos.map(t => `<option${t === filtro ? ' selected' : ''}>${t}</option>`).join('')}</select>
+  const quando = fundos ? `FIIs ${datas(grupo('fiis'))} · Fiagros ${datas(grupo('fiagros'))}` : datas(chaves);
+  return `${cabData(quando)}<p><select id="filtro"><option value="">Todos</option>${tipos.map(t => `<option${t === filtro ? ' selected' : ''}>${t}</option>`).join('')}</select>
   <input id="busca" placeholder="Buscar ticker" value="${esc(busca)}"></p><small>${esc(nota)} Toque no título da coluna para ordenar.</small>
-  <div id="lista">${ordenavel(['Ticker', fundos ? 'Tipo' : 'Setor', 'Preço', 'Dia', 'Mês', 'Ano', '12m', 'P/VP', ...(fundos ? ['DY 12m', 'P/Prov.', 'Cotistas', 'Informe'] : ['Balanço'])], linhas)}</div>`;
+  <div id="lista">${ordenavel(['Ticker', fundos ? 'Tipo' : 'Setor', 'Preço', ...(fundos ? ['VP/cota', 'P/VP', 'DY 12m', 'P/Prov.', 'Dia', 'Mês', 'Ano', '12m', 'Cotistas', 'Informe'] : ['Dia', 'Mês', 'Ano', '12m', 'P/VP', 'Balanço'])], linhas)}</div>`;
 }
 
 function render() {
@@ -63,9 +68,9 @@ function render() {
     <small>US10Y é o yield em %; a variação é relativa ao yield, não em bps ou p.p. T-Note 10Y é preço futuro. Pendentes: US02Y e TIPS 10Y.</small>`;
   } else if (aba === 'comm') {
     const cg = (C.cripto || {}).precos || {}, ids = {BTC: 'bitcoin', ETH: 'ethereum', XRP: 'ripple', SOL: 'solana'};
-    h += `<h2>Commodities (US$)</h2><div class="t">${tabela(['Ativo', 'US$', 'Por', 'Dia', 'Mês', 'Ano', '12m'], grupo('commodities').map(k => {
+    h += `<h2>Commodities (US$)</h2>${cabData(datas(grupo('commodities')))}<div class="t">${tabela(['Ativo', 'US$', 'Por', 'Dia', 'Mês', 'Ano', '12m'], grupo('commodities').map(k => {
       const a = C.ativos[k], u = Object.keys(UNID).find(x => k.startsWith(x)); return [link(k), fmt(a.valor), UNID[u] || '—', ...vars(a)]; }))}</div>
-    <h2>Cripto</h2><div class="t">${tabela(['Ativo', 'US$', 'R$', 'Dia', 'Mês', 'Ano', '12m'], grupo('cripto').map(k => {
+    <h2>Cripto</h2>${cabData(datas(grupo('cripto')))}<div class="t">${tabela(['Ativo', 'US$', 'R$', 'Dia', 'Mês', 'Ano', '12m'], grupo('cripto').map(k => {
       const a = C.ativos[k], p = cg[ids[k]] || {}; return [link(k), fmt(p.usd != null ? p.usd : a.valor), fmt(p.brl), ...vars(a)]; }))}</div>
     <small>Dominância do BTC: ${fmt((C.cripto || {}).dominancia_btc)}%</small>`;
   } else h += listaAtivos(aba === 'fundos');
@@ -81,7 +86,8 @@ function detalhe(k) {
   if (!a) return;
   const pts = Object.entries(a.hist || {}).sort();
   if (pts.length >= 2) {
-    REG['ativo:' + k] = {nome: nome(k), s: {id: k, un: 'pts', pontos: pts, diaria: true, atraso: 7, bom: 'n'}};
+    const un = preco(k, a).startsWith('R$') ? 'R$' : preco(k, a).startsWith('US$') ? 'US$' : k.startsWith('US10Y') ? '%' : 'pts';
+    REG['ativo:' + k] = {nome: nome(k), s: {id: k, un, pontos: pts, diaria: true, atraso: 7, bom: 'n'}};
     return abrirDetalhe('ativo:' + k);
   }
   el('dlg').innerHTML = `<button class="x">Fechar</button><h2>${esc(nome(k))}</h2><p>${preco(k, a)} · ${br(a.ref)}</p><p><small>${esc(a.simbolo)} (Yahoo Finance)</small></p><p class="av">Histórico diário ainda não salvo para este ativo.</p>`;
