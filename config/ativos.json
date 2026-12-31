@@ -9,5 +9,5 @@
 "fiagros":["KNCA11", "VGIA11"],
 "indices_sa":["IFIX", "IFNC", "ICON", "IMAT", "IMOB", "SMLL", "IDIV", "UTIL", "INDX", "ITAG", "IBEE", "IFBOI", "IFMILHO"],
 "pendentes":{"IEE": "sem fonte automática", "IAGRO": "sem fonte automática", "US02Y": "2YY=F defasado", "TIPS 10Y": "FRED com timeout", "IGMI-C": "FGV periódica, fora do coletor"},
-"cnpj":{"BPAC11": {"cnpj": "", "nome": "BCO BTG PACTUAL"}, "CSNA3": {"cnpj": "", "nome": "CIA SIDERURGICA NACIONAL"}, "CMIN3": {"cnpj": "", "nome": "CSN MINERACAO"}}
+"cnpj":{"BPAC11": {"cnpj": "30.306.294/0001-45", "nome": "BCO BTG PACTUAL"}, "CSNA3": {"cnpj": "33.042.730/0001-04", "nome": "CIA SIDERURGICA NACIONAL"}, "CMIN3": {"cnpj": "08.902.291/0001-15", "nome": "CSN MINERACAO"}}
 }
