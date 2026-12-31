@@ -20,6 +20,8 @@ function abrirInfo(k) {
   dlg().showModal();
 }
 
+const fmt = (s, v) => s.casas === 0 ? Math.round(v).toLocaleString('pt-BR') : num(v);
+
 function abrirDetalhe(k, meses = 24) {
   const {nome, s} = REG[k];
   const corte = new Date(s.pontos.at(-1)[0] + 'T00:00:00Z');
@@ -36,7 +38,7 @@ function abrirDetalhe(k, meses = 24) {
   let svg = '';
   for (let i = 0; i <= 4; i++) {
     const v = min + amp * i / 4;
-    svg += `<path d="M52 ${y(v)}H392" stroke="#21324D"/><text x="48" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
+    svg += `<path d="M52 ${y(v)}H392" stroke="#21324D"/><text x="48" y="${y(v) + 4}" text-anchor="end">${fmt(s, v)}</text>`;
   }
   const faixa = banda.map((b, i) => b && `${x(p[i][0])},${y(b[1])}`).filter(Boolean)
     .concat(banda.map((b, i) => b && `${x(p[i][0])},${y(b[0])}`).filter(Boolean).reverse());
@@ -46,13 +48,13 @@ function abrirDetalhe(k, meses = 24) {
   const janelas = [[6, '6m'], [12, '1a'], [24, '2a'], [60, '5a'], [120, '10a'], [0, 'máx']];
   dlg().innerHTML = `<button class="x">Fechar</button><h2>${nome} (${s.un})</h2>
 <p>${janelas.map(j => `<button data-j="${j[0]}" class="${j[0] === meses ? 'on' : ''}">${j[1]}</button>`).join(' ')}</p>
-<svg class="q" viewBox="0 0 400 226">${svg}</svg><p id="leitura">${ref(s, p.at(-1)[0])}: ${num(p.at(-1)[1])}</p>
+<svg class="q" viewBox="0 0 400 226">${svg}</svg><p id="leitura">${ref(s, p.at(-1)[0])}: ${fmt(s, p.at(-1)[1])}</p>
 ${faixa.length ? '<small>Faixa azul: banda da meta.</small><br>' : ''}<button id="csv">Exportar CSV (janela exibida)</button>`;
   const g = dlg().querySelector('svg');
   g.onpointermove = g.onpointerdown = e => {
     const r = g.getBoundingClientRect(), alvo = t0 + ((e.clientX - r.left) / r.width * 400 - 52) / 340 * dt;
     const v = p.reduce((a, b) => Math.abs(Date.parse(b[0]) - alvo) < Math.abs(Date.parse(a[0]) - alvo) ? b : a);
-    document.getElementById('leitura').textContent = `${ref(s, v[0])}: ${num(v[1])}`;
+    document.getElementById('leitura').textContent = `${ref(s, v[0])}: ${fmt(s, v[1])}`;
   };
   dlg().querySelectorAll('[data-j]').forEach(b => b.onclick = () => abrirDetalhe(k, +b.dataset.j));
   document.getElementById('csv').onclick = () => {
@@ -83,6 +85,6 @@ function mudou(D) {
     const u = s.pontos.at(-1), d = Math.round((u[1] - s.pontos.at(-2)[1]) * 100) / 100, f = F[s.id];
     const vs = f && f.ref === u[0].slice(0, 7)
       ? ` · Focus ${num(f.mediana)}: ${u[1] > f.mediana ? 'veio acima' : u[1] < f.mediana ? 'veio abaixo' : 'em linha'}` : '';
-    return `<div><small>${ref(s, u[0])}</small> ${s.nome}: ${num(u[1])} <span class="${cor(s.bom, d)}">${seta(d)}</span><small>${vs}</small></div>`;
+    return `<div><small>${ref(s, u[0])}</small> ${s.nome}: ${fmt(s, u[1])} <span class="${cor(s.bom, d)}">${seta(d)}</span><small>${vs}</small></div>`;
   }).join('');
 }
