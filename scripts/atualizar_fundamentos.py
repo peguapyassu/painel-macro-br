@@ -108,7 +108,8 @@ def balancos(cnpjs):
                     total = num(coluna(cap, "TOTAL", "CAP_INTEGR")) or 0
                     tesouraria = num(coluna(cap, "TOTAL", "TESOURO")) or 0
                     dados[cnpj] = {"pl": (num(pl["VL_CONTA"]) - minor) * escala,
-                                   "acoes": total - tesouraria, "ref": ref, "base": base, "doc": doc, "escala_moeda": pl["ESCALA_MOEDA"]}
+                                   "acoes": total - tesouraria, "ref": ref, "base": base, "doc": doc, "escala_moeda": pl["ESCALA_MOEDA"], "minoritarios": minor * escala,
+                                   "tesouraria": tesouraria}
         except Exception as e:
             print("FALHA", doc, ano, type(e).__name__, e)
     return dados
@@ -167,9 +168,14 @@ def main():
             qtd, pvp = qtd * 1000, pvp * 1000
             print(f"AJUSTE x1000 {tk}: ESCALA_MOEDA={b['escala_moeda']} PL={b['pl']:.0f} "
                   f"acoes_ex_tesouraria={qtd:.0f} P/VP={pvp:.2f}")
+        vpa = b["pl"] / qtd * n
+        if tk in ("BBDC4", "AXIA3"):
+            print(f"DIAG {tk}: {b['doc']} {b['ref']} base={b['base']} PL_controladores={b['pl']:.0f} "
+                  f"minoritarios_excluidos={b['minoritarios']:.0f} acoes_ex_tesouraria={qtd:.0f} "
+                  f"tesouraria_informada={b['tesouraria']:.0f} VPA={vpa:.4f} P/VP={pvp:.4f} preco={c['valor']} ({c['ref']})")
         # fora da faixa costuma indicar quantidade de ações informada em milhares
         suspeito = not 0.05 <= pvp <= 50
-        acoes[tk] = {"pvp": None if suspeito else round(pvp, 2), "balanco": b["ref"], "doc": b["doc"],
+        acoes[tk] = {"pvp": None if suspeito else round(pvp, 2), "vpa": None if suspeito else round(vpa, 4), "balanco": b["ref"], "doc": b["doc"],
                      "base": b["base"], "acoes_por_unit": n, "preco_ref": c["ref"], "ajuste_acoes_x1000": ajuste,
                      "motivo_ajuste": "quantidade de ações informada em milhares na CVM (inferido)" if ajuste else None}
         saude[tk] = f"P/VP fora da faixa ({pvp:.3f}): conferir quantidade de ações (ESCALA_MOEDA={b['escala_moeda']}, PL={b['pl']:.0f}, ações={qtd:.0f})" if suspeito else None
@@ -187,7 +193,7 @@ def main():
             saude[tk] = "sem informe ou cotação (cache mantido)"
             continue
         dy = c.get("proventos_12m", 0) / c["valor"]
-        fundos[tk] = {"pvp": round(c["valor"] / i["vpc"], 2), "dy12m": round(dy * 100, 2) if dy else None,
+        fundos[tk] = {"pvp": round(c["valor"] / i["vpc"], 2), "vp_cota": round(i["vpc"], 4), "dy12m": round(dy * 100, 2) if dy else None,
                       "p_proventos": round(1 / dy, 2) if dy else None, "cotistas": i["cotistas"],
                       "informe": i["informe"], "preco_ref": c["ref"]}
         saude[tk] = None

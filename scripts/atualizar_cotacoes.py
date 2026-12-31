@@ -73,14 +73,19 @@ def main():
     for chave, sym, grupo in lista:
         try:
             hist, moeda, prov = yahoo(sym)
-            if chave in acumular:
-                hist = {**ativos.get(chave, {}).get("hist", {}), **hist}
-            item = {"grupo": grupo, "simbolo": sym, "moeda": moeda, **resumo(hist)}
-            if chave in acumular:
-                item["hist"] = dict(sorted(hist.items())[-800:])
+            ant = ativos.get(chave, {})
+            hist = {**ant.get("hist", {}), **hist}
+            item = {"grupo": grupo, "simbolo": sym, "moeda": moeda or ant.get("moeda"), **resumo(hist)}
+            # histórico compacto: 252 pregões (800 nos índices que só acumulam)
+            limite = 800 if chave in acumular else 252
+            item["hist"] = {d: round(v, 4) for d, v in sorted(hist.items())[-limite:]}
             if grupo in ("fiis", "fiagros"):
                 item["proventos_12m"] = prov
-            ativos[chave], saude[chave] = item, None
+            if ant.get("ref", "") > item["ref"]:  # anti-regressão: mantém o dado mais novo
+                saude[chave] = f"fonte devolveu {item['ref']}; mantido {ant['ref']}"
+                print("MANTIDO", chave, saude[chave])
+            else:
+                ativos[chave], saude[chave] = item, None
             ok += 1
         except Exception as e:  # mantém o último dado válido
             saude[chave] = f"{type(e).__name__}: {e}"[:160]
