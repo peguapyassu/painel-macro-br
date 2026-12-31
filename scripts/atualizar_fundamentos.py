@@ -108,7 +108,7 @@ def balancos(cnpjs):
                     total = num(coluna(cap, "TOTAL", "CAP_INTEGR")) or 0
                     tesouraria = num(coluna(cap, "TOTAL", "TESOURO")) or 0
                     dados[cnpj] = {"pl": (num(pl["VL_CONTA"]) - minor) * escala,
-                                   "acoes": total - tesouraria, "ref": ref, "base": base, "doc": doc}
+                                   "acoes": total - tesouraria, "ref": ref, "base": base, "doc": doc, "escala_moeda": pl["ESCALA_MOEDA"]}
         except Exception as e:
             print("FALHA", doc, ano, type(e).__name__, e)
     return dados
@@ -158,12 +158,21 @@ def main():
         if not (b and c and b["acoes"] > 0 and b["pl"]):
             saude[tk] = "sem balanço ou cotação (cache mantido)"
             continue
-        pvp = c["valor"] / (b["pl"] / b["acoes"] * n)
+        qtd = b["acoes"]
+        pvp = c["valor"] / (b["pl"] / qtd * n)
+        # ESCALA_MOEDA vale só para o PL; composicao_capital não tem escala e algumas
+        # companhias informam ações em milhares. Exige os dois sinais para ajustar.
+        ajuste = qtd < 5e7 and pvp < 0.05 and 0.05 <= pvp * 1000 <= 50
+        if ajuste:
+            qtd, pvp = qtd * 1000, pvp * 1000
+            print(f"AJUSTE x1000 {tk}: ESCALA_MOEDA={b['escala_moeda']} PL={b['pl']:.0f} "
+                  f"acoes_ex_tesouraria={qtd:.0f} P/VP={pvp:.2f}")
         # fora da faixa costuma indicar quantidade de ações informada em milhares
         suspeito = not 0.05 <= pvp <= 50
         acoes[tk] = {"pvp": None if suspeito else round(pvp, 2), "balanco": b["ref"], "doc": b["doc"],
-                     "base": b["base"], "acoes_por_unit": n, "preco_ref": c["ref"]}
-        saude[tk] = f"P/VP fora da faixa ({pvp:.3f}): conferir quantidade de ações" if suspeito else None
+                     "base": b["base"], "acoes_por_unit": n, "preco_ref": c["ref"], "ajuste_acoes_x1000": ajuste,
+                     "motivo_ajuste": "quantidade de ações informada em milhares na CVM (inferido)" if ajuste else None}
+        saude[tk] = f"P/VP fora da faixa ({pvp:.3f}): conferir quantidade de ações (ESCALA_MOEDA={b['escala_moeda']}, PL={b['pl']:.0f}, ações={qtd:.0f})" if suspeito else None
 
     a, m = HOJE.year, HOJE.replace(day=1)
     meses = []
