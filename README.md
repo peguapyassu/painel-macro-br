@@ -1,4 +1,4 @@
-# Painel Macro BR
+# Painel Macro AG Capital
 
 Site estático de conjuntura e mercados do Brasil, com dados gratuitos versionados em JSON e coleta por GitHub Actions. Não é tempo real nem recomendação de investimento.
 
@@ -85,3 +85,6 @@ Yahoo e os endpoints da B3 não são APIs oficiais documentadas.
 
 ## Pendências
 `IEE`, `IAGRO` e `IGMI-C` seguem sem fonte automática.
+
+## Visual e uso
+Monitor de mercado de uso pessoal: IBM Plex Sans/Mono (Google Fonts, com fontes do sistema como reserva), relógios BRT, UTC e NY, faixa de cotações montada com `cotacoes.json`, `mercados.json` e `juros_eua.json` (dados de fechamento, não tempo real) e **Modo Monitor** (preferência no navegador, com tela cheia). Ao publicar JS novo, troque o `?v=` das tags `<script>` no `index.html`.

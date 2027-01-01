@@ -3,33 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Painel Macro BR</title>
+<title>Painel Macro AG Capital</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark}
-body{margin:0;background:#09111E;color:#E4EAF3;font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums slashed-zero}
+body{margin:0;background:#070a0f;color:#E4EAF3;font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums slashed-zero}
 main{max-width:1100px;margin:auto;padding:16px}
 h1{font-size:20px}h2{font-size:15px;color:#4A80C4;margin-top:28px}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.c{background:#101B2D;border:1px solid #21324D;border-radius:10px;padding:12px}
+.c{background:#0d121a;border:1px solid #1c2636;border-radius:10px;padding:12px}
 small,th{color:#8EA0B8;font-weight:400}
 b{font-size:26px;display:block}
 .bom{color:#3B9A78}.ruim{color:#C75C62}.n{color:#4A80C4}.av{color:#C99A4E}
 svg{width:100%;height:36px}
 .q{width:100%;max-width:520px;height:auto;display:block}.q text{fill:#8EA0B8;font-size:11px}
-.q .r{fill:#E4EAF3;font-size:12px;paint-order:stroke;stroke:#101B2D;stroke-width:3px}
+.q .r{fill:#E4EAF3;font-size:12px;paint-order:stroke;stroke:#0d121a;stroke-width:3px}
 .q g{cursor:pointer}.selo{border-left:4px solid #4A80C4;margin-bottom:10px}.selo b{font-size:20px}
 .sel{background:rgba(199,92,98,.12);border-radius:4px;padding:0 4px}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.c[data-k]{cursor:pointer}.i{float:right;border:1px solid #21324D;border-radius:50%;width:22px;height:22px;padding:0}
-button{background:#16243B;color:#E4EAF3;border:1px solid #21324D;border-radius:6px;padding:4px 9px;cursor:pointer}button.on{background:#4A80C4}
-dialog{background:#101B2D;color:#E4EAF3;border:1px solid #21324D;border-radius:10px;width:min(92vw,640px);max-height:88vh}dialog::backdrop{background:#000a}dialog .x{float:right}
-input,select{background:#16243B;color:#E4EAF3;border:1px solid #21324D;border-radius:6px;padding:5px}@media print{#tv,#fita{display:none}}
-.t{overflow-x:auto}nav{display:flex;gap:4px;overflow-x:auto;margin:12px 0}nav a{color:#8EA0B8;text-decoration:none;padding:6px 10px;border-radius:6px;white-space:nowrap}nav a.on{background:#16243B;color:#4A80C4}section{display:none}section.on{display:block}table{width:100%;border-collapse:collapse}
-td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.c[data-k]{cursor:pointer}.i{float:right;border:1px solid #1c2636;border-radius:50%;width:22px;height:22px;padding:0}
+button{background:#141b26;color:#E4EAF3;border:1px solid #1c2636;border-radius:6px;padding:4px 9px;cursor:pointer}button.on{background:#4A80C4}
+dialog{background:#0d121a;color:#E4EAF3;border:1px solid #1c2636;border-radius:10px;width:min(92vw,640px);max-height:88vh}dialog::backdrop{background:#000a}dialog .x{float:right}
+input,select{background:#141b26;color:#E4EAF3;border:1px solid #1c2636;border-radius:6px;padding:5px}@media print{#tv,#fita{display:none}}
+.t{overflow-x:auto}nav{display:flex;gap:4px;overflow-x:auto;margin:12px 0}nav a{color:#8EA0B8;text-decoration:none;padding:6px 10px;border-radius:6px;white-space:nowrap}nav a.on{background:#141b26;color:#4A80C4}section{display:none}section.on{display:block}table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:6px;border-bottom:1px solid #1c2636}
+/* terminal */
+:root{--sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Consolas,monospace}
+body{font-family:var(--sans)}main{max-width:1180px}
+td,.c,svg text,#relogios,#pulse b,#pulse i{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.c>small:first-of-type,td:first-child{font-family:var(--sans)}table{font-variant-numeric:tabular-nums}
+.c,button,input,select,dialog,nav a{border-radius:3px}
+h2,.c>small:first-of-type{color:#f59e0b;text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+nav a.on{color:#f59e0b;box-shadow:inset 0 -2px #f59e0b}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}header h1{margin:0}
+.ag{display:inline-block;border:1px solid #f59e0b;color:#f59e0b;font:600 14px var(--mono);padding:2px 6px;border-radius:2px;vertical-align:middle}
+.topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;color:#8EA0B8}
+#pulse{display:flex;overflow-x:auto;border:1px solid #1c2636;background:#0d121a;margin:10px 0;white-space:nowrap}
+#pulse a{display:block;padding:5px 10px;border-right:1px solid #1c2636;color:#E4EAF3;text-decoration:none;font-size:12px}
+#pulse small{display:block;color:#f59e0b}#pulse i{font-style:normal;margin-left:6px}
+body.monitor main{max-width:100%;padding:8px}body.monitor .g{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
+body.monitor .c{padding:6px}body.monitor .c b{font-size:20px}body.monitor td,body.monitor th{padding:1px 6px;font-size:12px}body.monitor h2{margin:12px 0 6px}
 </style>
 </head>
 <body>
 <main>
-<h1>Painel Macro BR</h1>
+<header><h1><span class="ag">AG</span> Painel Macro AG Capital</h1><div class="topo"><span id="relogios"></span><button id="monitor" aria-pressed="false">Modo Monitor</button><button id="cheia" hidden>Tela cheia</button></div></header>
+<div id="pulse" aria-label="Cotações"></div>
 <small id="info">Carregando…</small>
 <p><small><span class="bom">Verde = alívio/melhora</span> · <span class="ruim">Vermelho = pressão/piora</span> · <span class="n">Azul = neutro (Selic, câmbio)</span></small></p>
 <dialog id="dlg"></dialog>
@@ -55,7 +74,7 @@ td,th{text-align:left;padding:6px;border-bottom:1px solid #21324D}
 <section id="ativos"><h2>Ativos</h2><div id="painel"><small>Carregando…</small></div><div id="tv"></div></section>
 <section id="saudeaba"><h2>Saúde dos dados</h2><div class="t" id="saude"></div><div id="saudeativos"></div></section>
 </main>
-<script src="assets/js/extras.js"></script>
+<script src="assets/js/extras.js?v=20270101-5a"></script>
 <script>
 const $ = id => document.getElementById(id);
 const num = v => v == null ? '—' : (Math.round(v * 100) / 100 + 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -183,13 +202,13 @@ function mercados(M, F) {
   if (curva.length) {
     const xm = Math.max(...curva.map(anos)), ym = Math.ceil(Math.max(...curva.map(t => t.taxa))) + 1;
     const x = a => 40 + a / xm * 380, y = v => 220 - v / ym * 200;
-    for (let v = 0; v <= ym; v += Math.ceil(ym / 5)) svg += `<path d="M40 ${y(v)}H420" stroke="#21324D"/><text x="34" y="${y(v) + 4}" text-anchor="end">${v}%</text>`;
+    for (let v = 0; v <= ym; v += Math.ceil(ym / 5)) svg += `<path d="M40 ${y(v)}H420" stroke="#1c2636"/><text x="34" y="${y(v) + 4}" text-anchor="end">${v}%</text>`;
     for (let a = 0; a <= xm; a += Math.ceil(xm / 6)) svg += `<text x="${x(a)}" y="236" text-anchor="middle">${a}a</text>`;
     for (const [f, c] of [['pre', '#4A80C4'], ['ipca', '#C99A4E']]) {
       for (const juros of [false, true]) {
         const p = curva.filter(t => fam(t) === f && t.tipo.includes('Juros') === juros);
         svg += `<polyline fill="none" stroke="${c}" stroke-width="1.5" ${juros ? 'stroke-dasharray="5 4"' : ''} points="${p.map(t => x(anos(t)) + ',' + y(t.taxa)).join(' ')}"/>` +
-          p.map(t => `<${juros ? `rect x="${x(anos(t)) - 4}" y="${y(t.taxa) - 4}" width="8" height="8" fill="#09111E"` : `circle cx="${x(anos(t))}" cy="${y(t.taxa)}" r="4" fill="${c}"`} stroke="${c}" stroke-width="2"><title>${t.tipo} ${br(t.venc)}: ${num(t.taxa)}%</title></${juros ? 'rect' : 'circle'}>`).join('');
+          p.map(t => `<${juros ? `rect x="${x(anos(t)) - 4}" y="${y(t.taxa) - 4}" width="8" height="8" fill="#070a0f"` : `circle cx="${x(anos(t))}" cy="${y(t.taxa)}" r="4" fill="${c}"`} stroke="${c}" stroke-width="2"><title>${t.tipo} ${br(t.venc)}: ${num(t.taxa)}%</title></${juros ? 'rect' : 'circle'}>`).join('');
       }
     }
   }
@@ -282,6 +301,6 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   $('info').textContent = 'Última gravação: ' + new Date(D.gerado_em).toLocaleString('pt-BR');
 }).catch(e => { $('info').textContent = e.message; });
 </script>
-<script src="assets/js/ativos.js"></script>
+<script src="assets/js/ativos.js?v=20270101-5a"></script>
 </body>
 </html>
