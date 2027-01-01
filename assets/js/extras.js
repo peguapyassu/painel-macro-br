@@ -195,3 +195,70 @@ window.addEventListener('DOMContentLoaded', () => {
     $id('pulse').innerHTML = itens.join('');
   });
 });
+
+// ---------- Aba Feed (data/noticias.json), sem alterar o index.html ----------
+window.addEventListener('DOMContentLoaded', () => {
+  // o JSON novo não passa pelo deploy do Pages: lê direto do repositório, com a cópia publicada de reserva
+  const FONTES = ['https://raw.githubusercontent.com/peguapyassu/painel-macro-br/main/data/noticias.json', 'data/noticias.json'];
+  const TICKERS = {petr4: 'petrobras', petr3: 'petrobras', vale3: 'vale', itub4: 'itau', bbas3: 'banco do brasil', bbdc4: 'bradesco', wege3: 'weg', abev3: 'ambev'};
+  const ATALHOS = [['InfoMoney Mercados', 'https://www.infomoney.com.br/mercados/'], ['Investing.com BR', 'https://br.investing.com/'],
+    ['Calendário Econômico', 'https://br.investing.com/economic-calendar/'], ['Valor', 'https://valor.globo.com/']];
+  const limpo = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const plano = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  const saudeAba = document.getElementById('saudeaba');
+  const sec = document.createElement('section');
+  sec.id = 'feed';
+  sec.innerHTML = `<h2>Feed · economia e mercado</h2><p>${ATALHOS.map(a => `<a class="n" href="${a[1]}" target="_blank" rel="noopener noreferrer">${a[0]} ↗</a>`).join(' · ')}</p>
+<p id="pilulas"></p><input id="feedbusca" placeholder="Ticker ou palavra-chave" aria-label="Buscar no feed"><small id="feedinfo"> Carregando…</small><div id="wire"></div>`;
+  saudeAba.parentNode.insertBefore(sec, saudeAba);
+  const linhaSaude = document.createElement('div');
+  saudeAba.appendChild(linhaSaude);
+  ABAS.splice(ABAS.length - 1, 0, ['feed', 'Feed']);
+  abrir();
+
+  let D = null, filtro = 'Todas';
+  const desenhar = () => {
+    if (!D) return;
+    const q = plano(document.getElementById('feedbusca').value.trim());
+    const termos = q ? [q, TICKERS[q]].filter(Boolean) : [];
+    const itens = D.itens.filter(i => (filtro === 'Todas' || i.c === filtro) &&
+      (!termos.length || termos.some(t => plano(i.m + ' ' + i.f).indexOf(t) >= 0))).slice(0, 150);
+    document.getElementById('pilulas').innerHTML = ['Todas', 'Brasil', 'Macro/BC', 'Global', 'Commodities/Cripto']
+      .map(c => `<button data-cat="${c}" class="${c === filtro ? 'on' : ''}">${c}</button>`).join(' ');
+    let dia = '';
+    document.getElementById('wire').innerHTML = itens.map(i => {
+      const d = i.t.slice(8, 10) + '/' + i.t.slice(5, 7), cab = d !== dia ? `<h2>${d}</h2>` : '';
+      dia = d;
+      const url = /^https?:\/\//.test(i.u) ? limpo(i.u) : '#';
+      return `${cab}<a class="nota" href="${url}" target="_blank" rel="noopener noreferrer"><time>${i.t.slice(11, 16)}</time> · <small>${limpo(i.f)}</small> · ${limpo(i.m)}</a>`;
+    }).join('') || '<p class="av">Nenhuma manchete para este filtro.</p>';
+  };
+  sec.addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) { filtro = b.dataset.cat; desenhar(); } });
+  document.getElementById('feedbusca').addEventListener('input', desenhar);
+  document.head.insertAdjacentHTML('beforeend', '<style>.nota{display:block;padding:5px 0;border-bottom:1px solid #1c2636;color:#E4EAF3;text-decoration:none;line-height:1.35}.nota:hover{background:#141b26}.nota time{font-family:var(--mono);color:#f59e0b}</style>');
+
+  const ler = async () => {
+    let melhor = null;
+    for (const u of FONTES) {
+      try {
+        const r = await fetch(u, {cache: 'no-cache'});
+        if (r.ok) { melhor = await r.json(); break; }
+      } catch (e) { /* tenta a próxima fonte */ }
+    }
+    if (!melhor || !Array.isArray(melhor.itens)) {
+      if (!D) document.getElementById('feedinfo').textContent = ' data/noticias.json ainda não disponível.';
+      linhaSaude.innerHTML = '<small class="av">Notícias (noticias.json): sem arquivo</small>';
+      return;
+    }
+    D = melhor;
+    const ult = D.itens.length ? D.itens[0].t : null;
+    const ref = ult ? `${ult.slice(8, 10)}/${ult.slice(5, 7)} ${ult.slice(11, 16)}` : '—';
+    const falhas = Object.entries(D.saude || {}).filter(x => x[1]).map(x => x[0]);
+    document.getElementById('feedinfo').textContent = ` Última manchete: ${ref} (BRT)`;
+    linhaSaude.innerHTML = `<small>Notícias (noticias.json): última manchete ${ref} · <span class="${falhas.length ? 'av' : 'bom'}">${falhas.length ? 'com falha: ' + limpo(falhas.join(', ')) : 'ok'}</span></small>`;
+    desenhar();
+  };
+  ler();
+  setInterval(ler, 10 * 60 * 1000);
+});
