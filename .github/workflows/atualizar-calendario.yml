@@ -1,0 +1,41 @@
+name: Atualizar calendario
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 10,13,17,21 * * 1-5"  # 7h17, 10h17, 14h17 e 18h17 de Brasília
+    - cron: "17 23 * * 0"             # domingo à noite: semana nova
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calendario
+  cancel-in-progress: false
+
+jobs:
+  calendario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -u scripts/atualizar_calendario.py
+      - name: Commit somente se houver mudança
+        run: |
+          [ -f data/calendario.json ] || exit 0
+          git add data/calendario.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "dados: calendário"
+            for i in 1 2 3; do
+              git pull --rebase -X theirs && git push && exit 0
+              sleep 10
+            done
+            exit 1
+          fi
