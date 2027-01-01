@@ -262,3 +262,58 @@ window.addEventListener('DOMContentLoaded', () => {
   ler();
   setInterval(ler, 10 * 60 * 1000);
 });
+
+// ---------- Aba Calendário (data/calendario.json), sem alterar o index.html ----------
+window.addEventListener('DOMContentLoaded', () => {
+  const saudeAba = document.getElementById('saudeaba');
+  const sec = document.createElement('section');
+  sec.id = 'calendario';
+  sec.innerHTML = '<h2>Calendário econômico · horários de Brasília</h2><p id="calfiltros"></p><div id="calres"><small>Carregando…</small></div><small>Internacional: só a semana corrente, sem valor divulgado (feed gratuito). "Atual" fica em branco. Confira datas importantes na fonte oficial.</small>';
+  saudeAba.parentNode.insertBefore(sec, saudeAba);
+  const linha = document.createElement('div');
+  saudeAba.appendChild(linha);
+  ABAS.splice(ABAS.length - 1, 0, ['calendario', 'Calendário']);
+  abrir();
+
+  const limpo = s => String(s == null || s === '' ? '—' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  let D = null, filtro = 'Todos';
+  const desenhar = () => {
+    if (!D) return;
+    // "hoje" pelo relógio de Brasília
+    const hoje = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+    const lista = D.eventos.filter(e => e.data.slice(0, 10) >= hoje && (filtro === 'Todos' || (filtro === 'Alto impacto' ? e.impacto === 'alto' : e.pais === filtro)));
+    document.getElementById('calfiltros').innerHTML = ['Todos', 'BR', 'US', 'Alto impacto']
+      .map(f => `<button data-cal="${f}" class="${f === filtro ? 'on' : ''}">${f}</button>`).join(' ');
+    let dia = '';
+    const linhas = lista.map(e => {
+      const d = e.data.slice(0, 10), cab = d !== dia ? `<tr><th colspan="7">${br(d)}${d === hoje ? ' · hoje' : ''}</th></tr>` : '';
+      dia = d;
+      return `${cab}<tr><td>${e.data.slice(11, 16)}</td><td>${limpo(e.pais)}</td><td style="font-family:var(--sans)">${limpo(e.evento)}</td><td class="${e.impacto === 'alto' ? 'ruim' : 'av'}" title="impacto ${limpo(e.impacto)}">${e.impacto === 'alto' ? '●●●' : '●●'}</td><td>${limpo(e.anterior)}</td><td>${limpo(e.projecao)}</td><td>${limpo(e.atual)}</td></tr>`;
+    }).join('');
+    document.getElementById('calres').innerHTML = linhas
+      ? `<div class="t"><table style="font-variant-numeric:tabular-nums"><tr><th>Hora</th><th>País</th><th>Evento</th><th>Imp.</th><th>Anterior</th><th>Projeção</th><th>Atual</th></tr>${linhas}</table></div>`
+      : '<p class="av">Nenhum evento futuro para este filtro.</p>';
+  };
+  sec.addEventListener('click', e => { const b = e.target.closest('[data-cal]'); if (b) { filtro = b.dataset.cal; desenhar(); } });
+
+  const ler = async () => {
+    // lê direto do repositório (sem deploy), com a cópia publicada de reserva
+    for (const u of ['https://raw.githubusercontent.com/peguapyassu/painel-macro-br/main/data/calendario.json', 'data/calendario.json']) {
+      try {
+        const r = await fetch(u, {cache: 'no-cache'});
+        if (r.ok) { D = await r.json(); break; }
+      } catch (e) { /* tenta a próxima */ }
+    }
+    if (!D || !Array.isArray(D.eventos)) {
+      document.getElementById('calres').innerHTML = '<small class="av">data/calendario.json ainda não disponível.</small>';
+      linha.innerHTML = '<small class="av">Calendário (calendario.json): sem arquivo</small>';
+      return;
+    }
+    const falhas = Object.entries(D.saude || {}).filter(x => x[1]).map(x => x[0]);
+    const g = String(D.gerado_em || '');
+    linha.innerHTML = `<small>Calendário (calendario.json): atualizado ${g ? br(g.slice(0, 10)) + ' ' + g.slice(11, 16) : '—'} · <span class="${falhas.length ? 'av' : 'bom'}">${falhas.length ? 'usando cache: ' + limpo(falhas.join(', ')) : 'ok'}</span></small>`;
+    desenhar();
+  };
+  ler();
+  setInterval(ler, 30 * 60 * 1000);
+});
