@@ -178,7 +178,11 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     const ativo = (k, rotulo, neutro, suf = '') => {
       const a = C && C.ativos && C.ativos[k];
-      if (a) add(rotulo || k, 'ativos', num(a.valor) + suf, a.dia, a.ref, neutro);
+      if (!a) return;
+      // BTC: mesmo preço da tabela Cripto (CoinGecko); sem ele, cai no fechamento do Yahoo
+      const p = k === 'BTC' && C.cripto && C.cripto.precos && C.cripto.precos.bitcoin;
+      const valor = p && p.usd != null ? p.usd : a.valor;
+      add(rotulo || k, 'ativos', num(valor) + suf, a.dia, a.ref, neutro);
     };
     const moeda = k => {
       const m = M && M.g10 && M.g10.find(x => x.moeda === k);
