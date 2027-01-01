@@ -38,7 +38,7 @@ function abrirDetalhe(k, meses = 24) {
   let svg = '';
   for (let i = 0; i <= 4; i++) {
     const v = min + amp * i / 4;
-    svg += `<path d="M52 ${y(v)}H392" stroke="#1c2636"/><text x="48" y="${y(v) + 4}" text-anchor="end">${fmt(s, v)}</text>`;
+    svg += `<path d="M52 ${y(v)}H392" stroke="#24344f"/><text x="48" y="${y(v) + 4}" text-anchor="end">${fmt(s, v)}</text>`;
   }
   const faixa = banda.map((b, i) => b && `${x(p[i][0])},${y(b[1])}`).filter(Boolean)
     .concat(banda.map((b, i) => b && `${x(p[i][0])},${y(b[0])}`).filter(Boolean).reverse());
@@ -108,7 +108,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   ler('data/mercados.json').then(M => {
     if (!M || !M.hist) return;
-    const box = anexar('mercados'), CORES = ['#4A80C4', '#C99A4E', '#3B9A78', '#C75C62', '#E4EAF3', '#8EA0B8', '#9B7BD4'];
+    const box = anexar('mercados'), CORES = ['#4A80C4', '#C99A4E', '#3B9A78', '#C75C62', '#f1f5f9', '#8EA0B8', '#9B7BD4'];
     let grupo = 'g10', dias = 365;
     const desenhar = () => {
       const moedas = grupo === 'g10' ? ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD'] : ['MXN', 'CLP', 'COP', 'ZAR', 'CNY'];
@@ -125,7 +125,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (vals.length) {
         const min = Math.min(100, ...vals), max = Math.max(100, ...vals), t0 = Math.min(...linhas.map(l => l.p[0][0]));
         const x = t => 45 + (t - t0) / (fim - t0 || 1) * 345, y = v => 190 - (v - min) / (max - min || 1) * 180;
-        svg = `<svg class="q" viewBox="0 0 400 210">${[min, 100, max].map(v => `<path d="M45 ${y(v)}H390" stroke="#1c2636"/><text x="40" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('')}
+        svg = `<svg class="q" viewBox="0 0 400 210">${[min, 100, max].map(v => `<path d="M45 ${y(v)}H390" stroke="#24344f"/><text x="40" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('')}
 ${linhas.map((l, i) => `<polyline fill="none" stroke="${CORES[i]}" stroke-width="1.4" points="${l.p.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`).join('')}
 <text x="45" y="206">${br(new Date(t0).toISOString().slice(0, 10))}</text><text x="390" y="206" text-anchor="end">${br(new Date(fim).toISOString().slice(0, 10))}</text></svg>
 <small>${linhas.map((l, i) => `<span style="color:${CORES[i]}">● ${l.m} ${num(l.p[l.p.length - 1][1])}</span>`).join(' · ')}</small>`;
@@ -236,7 +236,7 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   sec.addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) { filtro = b.dataset.cat; desenhar(); } });
   document.getElementById('feedbusca').addEventListener('input', desenhar);
-  document.head.insertAdjacentHTML('beforeend', '<style>.nota{display:block;padding:5px 0;border-bottom:1px solid #1c2636;color:#E4EAF3;text-decoration:none;line-height:1.35}.nota:hover{background:#141b26}.nota time{font-family:var(--mono);color:#f59e0b}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>.nota{display:block;padding:5px 0;border-bottom:1px solid #24344f;color:#f1f5f9;text-decoration:none;line-height:1.35}.nota:hover{background:#1a2942}.nota time{font-family:var(--mono);color:#7cc0ff}</style>');
 
   const ler = async () => {
     let melhor = null;
