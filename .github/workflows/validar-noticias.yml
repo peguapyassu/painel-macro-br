@@ -1,0 +1,24 @@
+name: Validar noticias
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -u scripts/validar_noticias.py | tee relatorio_noticias.txt
+        shell: bash
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: relatorio-noticias
+          path: relatorio_noticias.txt
