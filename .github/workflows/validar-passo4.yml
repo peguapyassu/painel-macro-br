@@ -1,0 +1,23 @@
+name: Validar passo 4
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -u scripts/validar_passo4.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: relatorio-passo4
+          path: relatorio_passo4.txt
