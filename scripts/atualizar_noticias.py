@@ -71,6 +71,70 @@ def classificar(titulo):
     return None
 
 
+# fora de pauta: obituário, esporte, varejo de consumo, loteria
+BLOQUEIO = re.compile(
+    r"obituar|obituary|\bfuneral\b|\bdies at\b|in memoriam|\bbowl\b|college (football|basketball)|\bncaa\b|"
+    r"\bnfl\b|\bnba\b|\bmlb\b|\bnhl\b|quarterback|touchdown|playoff|\bmedals?\b|futebol|campeonato|copinha|"
+    r"brasileirao|libertadores|\bescalacao\b|black friday|cyber monday|\bdeals?\b.*\b(shop|save|off)\b|% off\b|"
+    r"on sale\b|stores? (open|closed)|(open|closed) on new year|o que abre e (o que )?fecha|funcionamento d|"
+    r"\brecipe\b|\breceita de\b|\bhoroscope\b|celebrit")
+FONTE_BLOQUEADA = re.compile(
+    r"legacy\.com|obituar|dignity memorial|\bespn\b|bleacher|247sports|\bon3\b|sports illustrated|athletics|"
+    r"\blance\b|^ge$|ge\.globo|marketbeat|defense world|etf daily news")
+# veículos financeiros: no Google News só eles entram
+PRIORIDADE = re.compile(
+    r"reuters|bloomberg|cnbc|wall street journal|\bwsj\b|financial times|marketwatch|barron|yahoo finance|"
+    r"\bap news\b|associated press|investing|infomoney|\bvalor\b|exame|estadao|e-investidor|folha|money ?times|"
+    r"seu dinheiro|neofeed|broadcast|cnn brasil|^g1$|agencia brasil|seeking alpha|forbes|fortune|the economist|^bcb$")
+
+
+def aceita(titulo, fonte, feed):
+    fonte = plano(fonte)
+    if BLOQUEIO.search(plano(titulo)) or FONTE_BLOQUEADA.search(fonte):
+        return False
+    return not feed.startswith("Google") or bool(PRIORIDADE.search(fonte))
+
+
+VAZIAS = set("a o as os de da do das dos em no na nos nas para por com que um uma e ou ao aos se sobre apos mais "
+             "the of to in on for and or as at by is are was with from after its it amid says diz veja".split())
+ALTA = re.compile(r"\bsobe|\balta\b|\baumenta|\bavanca|\brises?\b|\bjumps?\b|\bgains?\b|\bsurges?\b")
+BAIXA = re.compile(r"\bcai\b|\bqueda\b|\breduz|\brecua|\bbaixa|\bfalls?\b|\bdrops?\b|\bslides?\b|\bcuts?\b")
+# pautas que os veículos redigem de formas muito diferentes
+PAUTAS = [("petrobras", "qav"), ("petrobras", "gasolina"), ("petrobras", "diesel"), ("copom", "selic"),
+          ("mega", "virada")]
+
+
+def assinatura(titulo):
+    s = plano(titulo).replace("querosene de aviacao", "qav").replace("jet fuel", "qav")
+    return s, {p[:6] for p in re.findall(r"[a-z0-9]+", s) if len(p) > 1 and p not in VAZIAS}
+
+
+def parecidas(a, b):
+    (ta, pa), (tb, pb) = a, b
+    if (ALTA.search(ta) and BAIXA.search(tb) and not ALTA.search(tb)) or \
+            (BAIXA.search(ta) and ALTA.search(tb) and not BAIXA.search(tb)):
+        return False
+    if any(all(k in ta and k in tb for k in par) for par in PAUTAS):
+        return True
+    comum, menor = len(pa & pb), min(len(pa), len(pb))
+    return menor > 0 and (comum / len(pa | pb) >= 0.5 or (comum >= 4 and comum / menor >= 0.65))
+
+
+def desduplicar(candidatos):
+    """Mantém um item por pauta em janela de 36h; prefere veículo prioritário e, depois, o mais recente."""
+    ordem = sorted(candidatos, key=lambda i: i["t"], reverse=True)
+    ordem.sort(key=lambda i: 0 if PRIORIDADE.search(plano(i["f"])) else 1)
+    mantidos, links = [], set()
+    for i in ordem:
+        quando, sig = dt.datetime.fromisoformat(i["t"]), assinatura(i["m"])
+        if i["u"] in links or any(abs((quando - q).total_seconds()) <= 36 * 3600 and parecidas(sig, s)
+                                  for _, q, s in mantidos):
+            continue
+        links.add(i["u"])
+        mantidos.append((i, quando, sig))
+    return sorted((m[0] for m in mantidos), key=lambda i: i["t"], reverse=True)
+
+
 def data(s, investing):
     try:
         d = parsedate_to_datetime(s)
@@ -114,7 +178,7 @@ def ler(feed, url, dias):
             futuros += 1
             continue
         cat = classificar(titulo)
-        if quando and cat and link.startswith("http") and quando > AGORA - dt.timedelta(days=dias):
+        if quando and cat and aceita(titulo, veiculo or feed, feed) and link.startswith("http") and quando > AGORA - dt.timedelta(days=dias):
             itens.append({"t": quando.isoformat(timespec="minutes"), "f": veiculo or feed, "m": titulo[:220],
                           "u": link, "c": cat, "o": feed, "d": dias})
     if not total:
@@ -139,16 +203,14 @@ def main():
             print(f"FALHA {feed}: {saude[feed]}")
     if not ok:
         raise SystemExit("Todos os feeds falharam; cache mantido.")
-    vistos, itens = set(), []
-    for i in sorted(novos + velho.get("itens", []), key=lambda i: i["t"], reverse=True):
-        titulo = re.sub(r"[^a-z0-9]", "", plano(i["m"]))
+    candidatos = []
+    for i in novos + velho.get("itens", []):  # o cache também passa pelo filtro novo
         cat = classificar(i["m"])
-        if not cat or i["u"] in vistos or titulo in vistos:
-            continue
-        if dt.datetime.fromisoformat(i["t"]) < AGORA - dt.timedelta(days=i.get("d", 3)):
-            continue
-        vistos |= {i["u"], titulo}
-        itens.append({**i, "c": cat})
+        velho_demais = dt.datetime.fromisoformat(i["t"]) < AGORA - dt.timedelta(days=i.get("d", 3))
+        if cat and not velho_demais and aceita(i["m"], i["f"], i.get("o", "")):
+            candidatos.append({**i, "c": cat})
+    itens = desduplicar(candidatos)
+    print(f"Filtro e agrupamento: {len(candidatos)} candidatas -> {len(itens)} manchetes")
     novo = {"itens": itens[:350], "saude": saude}
     if {k: velho.get(k) for k in novo} == novo:
         print("Sem notícias novas.")
