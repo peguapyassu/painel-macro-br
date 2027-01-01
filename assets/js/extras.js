@@ -88,3 +88,53 @@ function mudou(D) {
     return `<div><small>${ref(s, u[0])}</small> ${s.nome}: ${fmt(s, u[1])} <span class="${cor(s.bom, d)}">${seta(d)}</span><small>${vs}</small></div>`;
   }).join('');
 }
+
+// ---------- Atividade IBGE e base 100 das moedas (anexados sem alterar o index.html) ----------
+window.addEventListener('DOMContentLoaded', () => {
+  const ler = u => fetch(u, {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
+  const anexar = id => { const d = document.createElement('div'); document.getElementById(id).appendChild(d); return d; };
+  const pc = v => v == null ? '—' : num(v) + '%';
+
+  ler('data/atividade_ibge.json').then(D => {
+    if (!D || !D.series) return;
+    const cards = Object.entries(D.series).filter(([, s]) => s.nivel && s.nivel.length).map(([k, s]) => {
+      const pontos = s.nivel.map(p => [p[0] + '-01', p[1]]), u = pontos[pontos.length - 1], chave = 'ibge_' + k;
+      REG[chave] = {nome: s.nome, s: {id: chave, un: 'índice', pontos, atraso: 110, bom: 'up'}};
+      return `<div class="c" data-k="${chave}"><small>${s.nome}</small><b>${num(u[1])}</b>
+<span class="${cor('up', s.mm)}">M/M-1 dessaz. ${pc(s.mm)}</span><br><small>M/M-12 ${pc(s.mm12)} · ano ${pc(s.ano)} · 12m ${pc(s.m12)}<br>Ref.: ${br(u[0]).slice(3)} · toque para o gráfico</small></div>`;
+    });
+    anexar('atividade').innerHTML = `<h2>IBGE: indústria, varejo e serviços</h2><small>Índice 2022 = 100, com ajuste sazonal (SIDRA).</small><div class="g">${cards.join('')}</div>`;
+  });
+
+  ler('data/mercados.json').then(M => {
+    if (!M || !M.hist) return;
+    const box = anexar('mercados'), CORES = ['#4A80C4', '#C99A4E', '#3B9A78', '#C75C62', '#E4EAF3', '#8EA0B8', '#9B7BD4'];
+    let grupo = 'g10', dias = 365;
+    const desenhar = () => {
+      const moedas = grupo === 'g10' ? ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD'] : ['MXN', 'CLP', 'COP', 'ZAR', 'CNY'];
+      const janelas = grupo === 'g10' ? [[30, '1m'], [91, '3m'], [182, '6m'], [365, '1a'], [1095, '3a']] : [[30, '1m'], [45, '45d']];
+      const datas = moedas.flatMap(m => Object.keys(M.hist[m] || {})).sort();
+      if (!datas.length) { box.innerHTML = ''; return; }
+      const fim = Date.parse(datas[datas.length - 1]), ini = fim - dias * 864e5;
+      const linhas = moedas.map(m => {
+        const p = Object.entries(M.hist[m] || {}).filter(([d, v]) => v > 0 && Date.parse(d) >= ini).sort();
+        return p.length > 1 ? {m, p: p.map(([d, v]) => [Date.parse(d), v / p[0][1] * 100])} : null;
+      }).filter(Boolean);
+      const vals = linhas.flatMap(l => l.p.map(x => x[1]));
+      let svg = '<small class="av">histórico insuficiente</small>';
+      if (vals.length) {
+        const min = Math.min(100, ...vals), max = Math.max(100, ...vals), t0 = Math.min(...linhas.map(l => l.p[0][0]));
+        const x = t => 45 + (t - t0) / (fim - t0 || 1) * 345, y = v => 190 - (v - min) / (max - min || 1) * 180;
+        svg = `<svg class="q" viewBox="0 0 400 210">${[min, 100, max].map(v => `<path d="M45 ${y(v)}H390" stroke="#21324D"/><text x="40" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('')}
+${linhas.map((l, i) => `<polyline fill="none" stroke="${CORES[i]}" stroke-width="1.4" points="${l.p.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`).join('')}
+<text x="45" y="206">${br(new Date(t0).toISOString().slice(0, 10))}</text><text x="390" y="206" text-anchor="end">${br(new Date(fim).toISOString().slice(0, 10))}</text></svg>
+<small>${linhas.map((l, i) => `<span style="color:${CORES[i]}">● ${l.m} ${num(l.p[l.p.length - 1][1])}</span>`).join(' · ')}</small>`;
+      }
+      box.innerHTML = `<h2>Base 100 · R$ por unidade de moeda</h2><small>Linha subindo = real mais fraco.${grupo === 'em' ? ' Emergentes: só cerca de 45 dias de histórico contínuo. ARS fora para não distorcer a escala.' : ''}</small>
+<p>${[['g10', 'Principais'], ['em', 'Emergentes']].map(g => `<button data-g="${g[0]}" class="${g[0] === grupo ? 'on' : ''}">${g[1]}</button>`).join(' ')} · ${janelas.map(j => `<button data-d="${j[0]}" class="${j[0] === dias ? 'on' : ''}">${j[1]}</button>`).join(' ')}</p>${svg}`;
+      box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { grupo = b.dataset.g; dias = grupo === 'em' ? 45 : 365; desenhar(); });
+      box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { dias = +b.dataset.d; desenhar(); });
+    };
+    desenhar();
+  });
+});
