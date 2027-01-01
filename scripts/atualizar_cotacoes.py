@@ -60,6 +60,19 @@ def resumo(hist):
             "ano": var(dt.date(ref.year - 1, 12, 31)), "m12": var(ref - dt.timedelta(days=365))}
 
 
+def limpar(hist):
+    """Remove pontos 5x fora da mediana vizinha (erro de escala da fonte)."""
+    obs, bons = sorted(hist.items()), {}
+    for i, (d, v) in enumerate(obs):
+        viz = sorted(x for _, x in obs[max(0, i - 10):i + 11])
+        med = viz[len(viz) // 2]
+        if med <= 0 or med / 5 <= v <= med * 5:
+            bons[d] = v
+        else:
+            print("PONTO DESCARTADO", d, v, "mediana vizinha", med)
+    return bons
+
+
 def main():
     velho = json.loads(SAIDA.read_text(encoding="utf-8")) if SAIDA.exists() else {}
     ativos, saude = dict(velho.get("ativos", {})), {}
@@ -74,10 +87,10 @@ def main():
         try:
             hist, moeda, prov = yahoo(sym)
             ant = ativos.get(chave, {})
-            hist = {**ant.get("hist", {}), **hist}
-            item = {"grupo": grupo, "simbolo": sym, "moeda": moeda or ant.get("moeda"), **resumo(hist)}
+            hist = limpar({**ant.get("hist", {}), **hist})
+            item = {"grupo": grupo, "simbolo": sym, "moeda": moeda or ant.get("moeda") or ("EUR" if chave == "Euro Stoxx 50" else None), **resumo(hist)}
             # histórico compacto: 252 pregões (800 nos índices que só acumulam)
-            limite = 800 if chave in acumular else 252
+            limite = 800 if chave in acumular else 365 if grupo == "cripto" else 252
             item["hist"] = {d: round(v, 4) for d, v in sorted(hist.items())[-limite:]}
             if grupo in ("fiis", "fiagros"):
                 item["proventos_12m"] = prov
@@ -91,6 +104,16 @@ def main():
             saude[chave] = f"{type(e).__name__}: {e}"[:160]
             print("FALHA", chave, saude[chave])
         time.sleep(0.4)
+    for chave, item in ativos.items():  # vale também para itens mantidos do cache
+        if item.get("hist"):
+            item["hist"] = limpar(item["hist"])
+        if chave == "Euro Stoxx 50" and not item.get("moeda"):
+            item["moeda"] = "EUR"
+        if item.get("grupo") == "commodities":
+            obs = sorted(item.get("hist", {}).items())[-6:]
+            for (_, a), (d, b) in zip(obs, obs[1:]):
+                if a and abs(b / a - 1) > 0.08:
+                    print(f"SALTO {chave} {d}: {a} -> {b} ({(b / a - 1) * 100:+.2f}%): conferir rolagem/liquidez")
     cripto = velho.get("cripto", {})
     try:
         precos = baixar_json("https://api.coingecko.com/api/v3/simple/price?"
