@@ -10,8 +10,12 @@ on:
         description: Recalcular fundamentos (CVM)
         type: boolean
         default: false
+      extras:
+        description: Atividade IBGE, fluxo de investidores e juros dos EUA
+        type: boolean
+        default: true
   pull_request:
-    paths: ["scripts/atualizar_cotacoes.py", "scripts/atualizar_fundamentos.py", "config/ativos.json"]
+    paths: ["scripts/atualizar_cotacoes.py", "scripts/atualizar_fundamentos.py", "scripts/atualizar_extras_macro.py", "config/ativos.json"]
 
 permissions:
   contents: write
@@ -35,6 +39,11 @@ jobs:
       - name: Fundamentos (CVM)
         if: github.event.schedule == '0 10 * * 6' || inputs.fundamentos == true
         run: python -u scripts/atualizar_fundamentos.py
+      - name: Extras macro (IBGE, fluxo, juros EUA)
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.extras) }}
+        continue-on-error: true
+        timeout-minutes: 6
+        run: python -u scripts/atualizar_extras_macro.py
       - name: Commit somente se houver dado novo
         if: always() && github.event_name != 'pull_request'
         run: |
