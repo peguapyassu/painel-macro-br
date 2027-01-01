@@ -95,7 +95,8 @@ function fluxo() {
 function linhasJuros() {
   return ['US02Y', 'TIPS 10Y'].filter(jurosOk).map(k => {
     const h = J.series[k].hist, [ref, v] = h[h.length - 1], d = new Date(ref + 'T00:00:00Z');
-    const pp = corte => { const b = h.slice(0, -1).filter(p => p[0] <= corte).pop(); return b ? sinal(v - b[1], ' p.p.') : '—'; };
+    const ano1 = +h[0][0].slice(0, 4);
+    const pp = corte => { const b = h.slice(0, -1).filter(p => p[0] <= corte).pop(); return b ? sinal(v - b[1], ' p.p.') : `<span title="CSV anual de ${ano1} sem base de 31/12/${ano1 - 1}">—</span>`; };
     const iso = (a, m, dia) => new Date(Date.UTC(a, m, dia)).toISOString().slice(0, 10);
     const a = d.getUTCFullYear(), m = d.getUTCMonth(), dia = d.getUTCDate();
     return [`<a href="#ativos" data-j="${k}">${k}</a>`, fmt(v) + '%', pp(iso(a, m, dia - 1)), pp(iso(a, m, 0)), pp(iso(a - 1, 11, 31)), pp(iso(a - 1, m, dia)), br(ref)];
@@ -135,7 +136,7 @@ function render() {
       const a = C.ativos[k], u = Object.keys(UNID).find(x => k.startsWith(x)); return [link(k), fmt(a.valor), UNID[u] || '—', ...vars(a)]; }))}</div>
     <h2>Cripto</h2>${cabData(datas(grupo('cripto')))}<div class="t">${tabela(['Ativo', 'US$', 'R$', 'Dia', 'Mês', 'Ano', '12m'], grupo('cripto').map(k => {
       const a = C.ativos[k], p = cg[ids[k]] || {}; return [link(k), fmt(p.usd != null ? p.usd : a.valor), fmt(p.brl), ...vars(a)]; }))}</div>
-    <small>Dominância do BTC: ${fmt((C.cripto || {}).dominancia_btc)}%</small>`;
+    <small>Dominância do BTC: ${(C.cripto || {}).dominancia_btc != null ? Number(C.cripto.dominancia_btc).toFixed(2).replace('.', ',') + '%' : '—'}</small>`;
   } else if (aba === 'fluxo') h += fluxo();
   else h += listaAtivos(aba === 'fundos');
   h += `<p><button id="fita">Mostrar/ocultar fita TradingView</button></p>`;
@@ -193,7 +194,7 @@ function saude() {
   Object.entries((C && C.pendentes) || {}).filter(x => !jurosOk(x[0])).forEach(x => linhas.push([esc(x[0]), 'Pendente', esc(x[1])]));
   Object.entries(F.acoes || {}).filter(x => x[1].ajuste_acoes_x1000).forEach(x => linhas.push([x[0], 'Ajuste ×1.000', esc(x[1].motivo_ajuste || '')]));
   const extra = (nome, D, ref, falhas) => {
-    linhas.push([nome, ref ? br(ref) : '—', !D ? '<span class="av">sem arquivo</span>' : falhas.length ? `<span class="av">${esc(falhas.join('; '))}</span>` : '<span class="bom">ok</span>']);
+    linhas.push([nome, !ref ? '—' : nome === 'Atividade IBGE' ? br(ref).slice(3) : br(ref), !D ? '<span class="av">sem arquivo</span>' : falhas.length ? `<span class="av">${esc(falhas.join('; '))}</span>` : '<span class="bom">ok</span>']);
   };
   const ruins = D => Object.entries((D && D.saude) || {}).filter(x => x[1]).map(x => x[0] + ': ' + x[1]);
   const refsIB = Object.values((IB && IB.series) || {}).map(s => s.ref).sort();

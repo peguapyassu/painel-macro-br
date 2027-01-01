@@ -38,7 +38,7 @@ function abrirDetalhe(k, meses = 24) {
   let svg = '';
   for (let i = 0; i <= 4; i++) {
     const v = min + amp * i / 4;
-    svg += `<path d="M52 ${y(v)}H392" stroke="#21324D"/><text x="48" y="${y(v) + 4}" text-anchor="end">${fmt(s, v)}</text>`;
+    svg += `<path d="M52 ${y(v)}H392" stroke="#1c2636"/><text x="48" y="${y(v) + 4}" text-anchor="end">${fmt(s, v)}</text>`;
   }
   const faixa = banda.map((b, i) => b && `${x(p[i][0])},${y(b[1])}`).filter(Boolean)
     .concat(banda.map((b, i) => b && `${x(p[i][0])},${y(b[0])}`).filter(Boolean).reverse());
@@ -101,7 +101,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const pontos = s.nivel.map(p => [p[0] + '-01', p[1]]), u = pontos[pontos.length - 1], chave = 'ibge_' + k;
       REG[chave] = {nome: s.nome, s: {id: chave, un: 'índice', pontos, atraso: 110, bom: 'up'}};
       return `<div class="c" data-k="${chave}"><small>${s.nome}</small><b>${num(u[1])}</b>
-<span class="${cor('up', s.mm)}">M/M-1 dessaz. ${pc(s.mm)}</span><br><small>M/M-12 ${pc(s.mm12)} · ano ${pc(s.ano)} · 12m ${pc(s.m12)}<br>Ref.: ${br(u[0]).slice(3)} · toque para o gráfico</small></div>`;
+<span class="${cor('up', s.mm)}">M/M-1 dessaz. ${pc(s.mm)}</span><br><small>${[['M/M-12', s.mm12], ['ano', s.ano], ['12m', s.m12]].map(([r, v]) => `<span style="white-space:nowrap">${r} ${pc(v)}</span>`).join(' &nbsp;·&nbsp; ')}<br>Ref.: ${br(u[0]).slice(3)} · toque para o gráfico</small></div>`;
     });
     anexar('atividade').innerHTML = `<h2>IBGE: indústria, varejo e serviços</h2><small>Índice 2022 = 100, com ajuste sazonal (SIDRA).</small><div class="g">${cards.join('')}</div>`;
   });
@@ -125,7 +125,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (vals.length) {
         const min = Math.min(100, ...vals), max = Math.max(100, ...vals), t0 = Math.min(...linhas.map(l => l.p[0][0]));
         const x = t => 45 + (t - t0) / (fim - t0 || 1) * 345, y = v => 190 - (v - min) / (max - min || 1) * 180;
-        svg = `<svg class="q" viewBox="0 0 400 210">${[min, 100, max].map(v => `<path d="M45 ${y(v)}H390" stroke="#21324D"/><text x="40" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('')}
+        svg = `<svg class="q" viewBox="0 0 400 210">${[min, 100, max].map(v => `<path d="M45 ${y(v)}H390" stroke="#1c2636"/><text x="40" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('')}
 ${linhas.map((l, i) => `<polyline fill="none" stroke="${CORES[i]}" stroke-width="1.4" points="${l.p.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`).join('')}
 <text x="45" y="206">${br(new Date(t0).toISOString().slice(0, 10))}</text><text x="390" y="206" text-anchor="end">${br(new Date(fim).toISOString().slice(0, 10))}</text></svg>
 <small>${linhas.map((l, i) => `<span style="color:${CORES[i]}">● ${l.m} ${num(l.p[l.p.length - 1][1])}</span>`).join(' · ')}</small>`;
@@ -136,5 +136,62 @@ ${linhas.map((l, i) => `<polyline fill="none" stroke="${CORES[i]}" stroke-width=
       box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { dias = +b.dataset.d; desenhar(); });
     };
     desenhar();
+  });
+});
+
+// ---------- Cabeçalho de terminal: relógios, Modo Monitor e Pulse Strip ----------
+window.addEventListener('DOMContentLoaded', () => {
+  const $id = i => document.getElementById(i);
+  const fusos = [['BRT', 'America/Sao_Paulo'], ['UTC', 'UTC'], ['NY', 'America/New_York']]
+    .map(([r, z]) => [r, new Intl.DateTimeFormat('pt-BR', {timeZone: z, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'})]);
+  const tique = () => { $id('relogios').textContent = fusos.map(([r, f]) => `${r} ${f.format(new Date())}`).join('  ·  '); };
+  tique(); setInterval(tique, 1000);
+
+  const botao = $id('monitor'), cheia = $id('cheia');
+  const modo = on => {
+    document.body.classList.toggle('monitor', on);
+    botao.classList.toggle('on', on);
+    botao.setAttribute('aria-pressed', String(on));
+    cheia.hidden = !(on && document.documentElement.requestFullscreen);
+  };
+  let salvo = false;
+  try { salvo = localStorage.getItem('modoMonitor') === '1'; } catch (e) { /* sem armazenamento */ }
+  modo(salvo);
+  botao.onclick = () => {
+    const on = !document.body.classList.contains('monitor');
+    modo(on);
+    try { localStorage.setItem('modoMonitor', on ? '1' : '0'); } catch (e) { /* preferência só nesta visita */ }
+  };
+  cheia.onclick = () => {
+    const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  };
+
+  const ler = n => fetch(`data/${n}.json`, {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
+  Promise.all(['cotacoes', 'mercados', 'juros_eua'].map(ler)).then(([C, M, J]) => {
+    const itens = [];
+    const add = (rotulo, aba, valor, var_, ref, neutro, suf = '%') => {
+      if (valor == null) return;
+      const v = var_ == null ? null : Math.round(var_ * 100) / 100;
+      const d = v == null ? '<i class="n">—</i>' : `<i class="${neutro || !v ? 'n' : v > 0 ? 'bom' : 'ruim'}">${v > 0 ? '▲ +' : v < 0 ? '▼ −' : '• '}${num(Math.abs(v))}${suf}</i>`;
+      itens.push(`<a href="#${aba}" title="Ref.: ${ref ? br(ref) : '—'}"><small>${rotulo}</small><b>${valor}</b>${d}</a>`);
+    };
+    const ativo = (k, rotulo, neutro, suf = '') => {
+      const a = C && C.ativos && C.ativos[k];
+      if (a) add(rotulo || k, 'ativos', num(a.valor) + suf, a.dia, a.ref, neutro);
+    };
+    const moeda = k => {
+      const m = M && M.g10 && M.g10.find(x => x.moeda === k);
+      if (m) add(k + '/BRL', 'mercados', num(m.valor), m.dia, m.ref, true);
+    };
+    ativo('IBOV'); moeda('USD'); moeda('EUR'); ativo('S&P 500'); ativo('VIX', '', true); ativo('DXY', '', true);
+    ativo('US10Y yield %', 'US10Y', true, '%');
+    const h = J && J.series && J.series.US02Y && J.series.US02Y.hist;
+    if (h && h.length > 1) {
+      const u = h[h.length - 1];
+      add('US02Y', 'ativos', num(u[1]) + '%', u[1] - h[h.length - 2][1], u[0], true, ' p.p.');
+    }
+    ativo('Brent'); ativo('Ouro'); ativo('Minério de ferro', 'Minério'); ativo('BTC');
+    $id('pulse').innerHTML = itens.join('');
   });
 });
