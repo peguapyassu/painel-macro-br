@@ -1,0 +1,40 @@
+name: Cotacoes intradia
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 12-21 * * 1-5"  # 9h às 18h45 de Brasília
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cotacoes-intradia
+  cancel-in-progress: false
+
+jobs:
+  cotacoes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -u scripts/atualizar_cotacoes.py
+      - name: Commit somente se houver dado novo
+        run: |
+          [ -f data/cotacoes.json ] || exit 0
+          git add data/cotacoes.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "dados: cotações intradia"
+            for i in 1 2 3; do
+              git pull --rebase -X theirs && git push && exit 0
+              sleep 10
+            done
+            exit 1
+          fi
