@@ -4,13 +4,9 @@ on:
   schedule:
     - cron: "30 23 * * 1-5"  # 20h30 de Brasília
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: painel
@@ -20,9 +16,6 @@ jobs:
   atualizar:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -33,7 +26,6 @@ jobs:
           python-version: "3.12"
       - run: python -u scripts/atualizar.py
       - name: Commit somente se houver dado novo
-        if: github.event_name != 'pull_request'
         run: |
           git add data
           if ! git diff --cached --quiet; then
@@ -43,12 +35,3 @@ jobs:
             git pull --rebase -X theirs  # mantém o dado recém-coletado
             git push
           fi
-      - uses: actions/configure-pages@v6
-        if: github.event_name != 'pull_request'
-      - uses: actions/upload-pages-artifact@v5
-        if: github.event_name != 'pull_request'
-        with:
-          path: .
-      - id: deploy
-        if: github.event_name != 'pull_request'
-        uses: actions/deploy-pages@v5
