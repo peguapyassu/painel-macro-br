@@ -205,7 +205,8 @@ function saude() {
 }
 
 const ler = u => fetch(u, {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
-Promise.all(['cotacoes', 'fundamentos', 'juros_eua', 'fluxo_b3', 'atividade_ibge'].map(n => ler(`data/${n}.json`))).then(([c, f, j, x, ib]) => {
+const cotacoes = () => fetch('https://raw.githubusercontent.com/peguapyassu/painel-macro-br/main/data/cotacoes.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject()).catch(() => ler('data/cotacoes.json'));
+Promise.all([cotacoes(), ...['fundamentos', 'juros_eua', 'fluxo_b3', 'atividade_ibge'].map(n => ler(`data/${n}.json`))]).then(([c, f, j, x, ib]) => {
   J = j; X = x; IB = ib;
   if (f) F = f;
   if (!c || !c.ativos) { el('painel').innerHTML = '<small class="av">data/cotacoes.json ainda não publicado.</small>'; return; }

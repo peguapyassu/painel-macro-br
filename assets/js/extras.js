@@ -168,7 +168,8 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   const ler = n => fetch(`data/${n}.json`, {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
-  Promise.all(['cotacoes', 'mercados', 'juros_eua'].map(ler)).then(([C, M, J]) => {
+  const cotacoes = () => fetch('https://raw.githubusercontent.com/peguapyassu/painel-macro-br/main/data/cotacoes.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject()).catch(() => ler('cotacoes'));
+  Promise.all([cotacoes(), ler('mercados'), ler('juros_eua')]).then(([C, M, J]) => {
     const itens = [];
     const add = (rotulo, aba, valor, var_, ref, neutro, suf = '%') => {
       if (valor == null) return;
@@ -320,4 +321,111 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   ler();
   setInterval(ler, 30 * 60 * 1000);
+});
+
+// ---------- Ao vivo: cripto (Binance) e câmbio (AwesomeAPI); sem conexão, volta o valor do JSON ----------
+window.addEventListener('DOMContentLoaded', () => {
+  const vivo = {};            // chave -> {v, var, em, ate, fonte}
+  const mostrado = {};        // último valor exibido, para o flash
+  document.head.insertAdjacentHTML('beforeend', `<style>#pulse b,#painel td{transition:background-color .4s}
+.sobe{background-color:rgba(59,154,120,.45)}.cai{background-color:rgba(199,92,98,.45)}
+.vivo>small::after,.vivo td:first-child::after{content:' ●';color:#7cc0ff;font-size:9px}</style>`);
+
+  const casas = v => v.toLocaleString('pt-BR', {minimumFractionDigits: v < 10 ? 4 : 2, maximumFractionDigits: v < 10 ? 4 : 2});
+  const variacao = p => {
+    const r = Math.round(p * 100) / 100;
+    return {cls: !r ? 'n' : r > 0 ? 'bom' : 'ruim', txt: `${r > 0 ? '▲ +' : r < 0 ? '▼ −' : '• '}${num(Math.abs(r))}%`};
+  };
+  const piscar = (el, antes, depois) => {
+    if (antes == null || antes === depois) return;
+    el.classList.remove('sobe', 'cai');
+    el.classList.add(depois > antes ? 'sobe' : 'cai');
+    setTimeout(() => el.classList.remove('sobe', 'cai'), 400);
+  };
+  // guarda o conteúdo vindo do JSON antes de sobrescrever, para poder restaurar
+  const guardar = el => { if (el.dataset.json == null) { el.dataset.json = el.innerHTML; el.dataset.titulo = el.title; } };
+  const restaurar = el => {
+    if (el.dataset.json == null) return;
+    el.innerHTML = el.dataset.json; el.title = el.dataset.titulo; el.classList.remove('vivo');
+    delete el.dataset.json; delete el.dataset.titulo;
+  };
+
+  function aplicar() {
+    const agora = Date.now();
+    const itens = [...document.querySelectorAll('#pulse a')];
+    for (const [chave, rotulo] of [['BTC', 'BTC'], ['USD', 'USD/BRL'], ['EUR', 'EUR/BRL']]) {
+      const a = itens.find(x => x.querySelector('small') && x.querySelector('small').textContent === rotulo);
+      if (!a) continue;
+      const q = vivo[chave];
+      if (!q || agora > q.ate) { restaurar(a); continue; }
+      guardar(a);
+      const b = a.querySelector('b'), i = a.querySelector('i');
+      b.textContent = casas(q.v);
+      if (i && q.var != null) { const d = variacao(q.var); i.className = d.cls; i.textContent = d.txt; }
+      a.title = q.fonte;
+      a.classList.add('vivo');
+      piscar(b, mostrado['fita' + chave], q.v);
+      mostrado['fita' + chave] = q.v;
+    }
+    for (const chave of ['BTC', 'ETH', 'XRP', 'SOL']) {
+      const link = document.querySelector(`#painel a[data-a="${chave}"]`);
+      const tr = link && link.closest('tr');
+      if (!tr || tr.cells.length < 4) continue;
+      const q = vivo[chave];
+      if (!q || agora > q.ate) { restaurar(tr); continue; }
+      guardar(tr);
+      const preco = tr.cells[1], dia = tr.cells[3], d = variacao(q.var);
+      preco.textContent = casas(q.v);
+      dia.innerHTML = `<span class="${d.cls}" style="white-space:nowrap">${d.txt}</span>`;
+      tr.title = q.fonte;
+      tr.classList.add('vivo');
+      piscar(preco, mostrado['tab' + chave], q.v);
+      mostrado['tab' + chave] = q.v;
+    }
+  }
+  setInterval(aplicar, 1000);
+
+  // Binance: preço em USDT e variação de 24h; reconecta com espera crescente
+  let espera = 2000;
+  const conectar = () => {
+    if (!window.WebSocket) return;
+    let ws;
+    try {
+      ws = new WebSocket('wss://stream.binance.com:9443/stream?streams=' + ['btc', 'eth', 'xrp', 'sol'].map(s => s + 'usdt@miniTicker').join('/'));
+    } catch (e) { setTimeout(conectar, espera); return; }
+    let vigia = null;
+    const armar = () => { clearTimeout(vigia); vigia = setTimeout(() => ws.close(), 30000); };  // conexão muda
+    ws.onopen = armar;
+    ws.onmessage = ev => {
+      armar();
+      try {
+        const d = JSON.parse(ev.data).data, v = +d.c, abertura = +d.o;
+        if (!d.s || !(v > 0)) return;
+        espera = 2000;
+        vivo[d.s.replace('USDT', '')] = {v, var: abertura > 0 ? (v / abertura - 1) * 100 : null, ate: Date.now() + 30000,
+          fonte: 'Ao vivo · Binance (par USDT) · variação em 24h'};
+      } catch (e) { /* mensagem inesperada */ }
+    };
+    ws.onclose = () => { clearTimeout(vigia); setTimeout(conectar, espera); espera = Math.min(espera * 2, 60000); };
+    ws.onerror = () => ws.close();
+  };
+  conectar();
+
+  const cambio = async () => {
+    if (document.hidden) return;
+    try {
+      const r = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL', {cache: 'no-store'});
+      if (!r.ok) return;
+      const j = await r.json();
+      for (const m of ['USD', 'EUR']) {
+        const q = j[m + 'BRL'];
+        if (!q || !(+q.bid > 0)) continue;
+        vivo[m] = {v: +q.bid, var: q.pctChange != null ? +q.pctChange : null, ate: Date.now() + 180000,
+          fonte: `AwesomeAPI (compra) · cotação de ${q.create_date || '—'}`};
+      }
+    } catch (e) { /* mantém o JSON */ }
+  };
+  cambio();
+  setInterval(cambio, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cambio(); });
 });
