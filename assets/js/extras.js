@@ -376,6 +376,13 @@ window.addEventListener('DOMContentLoaded', () => {
       guardar(tr);
       const preco = tr.cells[1], dia = tr.cells[3], d = variacao(q.var);
       preco.textContent = casas(q.v);
+      // R$ = US$ ao vivo x USD/BRL ao vivo; sem câmbio, fica o R$ do JSON
+      const brl = tr.cells[2], fx = vivo.USD && agora <= vivo.USD.ate ? vivo.USD.v : null;
+      if (brl.dataset.json == null) brl.dataset.json = brl.textContent;
+      brl.textContent = fx ? casas(q.v * fx) : brl.dataset.json;
+      brl.title = fx ? 'US$ Binance x USD/BRL AwesomeAPI' : '';
+      if (fx) piscar(brl, mostrado['brl' + chave], q.v * fx);
+      mostrado['brl' + chave] = fx ? q.v * fx : null;
       dia.innerHTML = `<span class="${d.cls}" style="white-space:nowrap">${d.txt}</span>`;
       tr.title = q.fonte;
       tr.classList.add('vivo');
