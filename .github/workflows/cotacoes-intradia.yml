@@ -3,7 +3,7 @@ name: Cotacoes intradia
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/15 12-21 * * 1-5"  # 9h às 18h45 de Brasília
+    - cron: "9,24,39,54 12-21 * * 1-5"  # a cada 15 min (deslocado), 9h às 18h54 de Brasília
 
 permissions:
   contents: write
