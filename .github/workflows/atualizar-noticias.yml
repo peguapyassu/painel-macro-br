@@ -3,7 +3,7 @@ name: Atualizar noticias
 on:
   workflow_dispatch:
   schedule:
-    - cron: "7,37 * * * *"  # a cada 30 min, todos os dias
+    - cron: "2,17,32,47 * * * *"  # a cada 15 min, todos os dias
 
 permissions:
   contents: write
