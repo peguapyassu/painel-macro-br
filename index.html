@@ -74,7 +74,7 @@ body.monitor .c{padding:6px}body.monitor .c b{font-size:20px}body.monitor td,bod
 <section id="ativos"><h2>Ativos</h2><div id="painel"><small>Carregando…</small></div><div id="tv"></div></section>
 <section id="saudeaba"><h2>Saúde dos dados</h2><div class="t" id="saude"></div><div id="saudeativos"></div></section>
 </main>
-<script src="assets/js/extras.js?v=20270101-8"></script>
+<script src="assets/js/extras.js?v=20270101-9"></script>
 <script>
 const $ = id => document.getElementById(id);
 const num = v => v == null ? '—' : (Math.round(v * 100) / 100 + 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -301,7 +301,7 @@ fetch('data/dados.json', {cache: 'no-cache'}).then(r => {
   $('info').textContent = 'Última gravação: ' + new Date(D.gerado_em).toLocaleString('pt-BR');
 }).catch(e => { $('info').textContent = e.message; });
 </script>
-<script src="assets/js/ativos.js?v=20270101-8"></script>
-<script src="assets/js/calculadora.js?v=20270101-8"></script>
+<script src="assets/js/ativos.js?v=20270101-9"></script>
+<script src="assets/js/calculadora.js?v=20270101-9"></script>
 </body>
 </html>
